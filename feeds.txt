@@ -63,3 +63,10 @@ US | https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml
 +Art | https://www.smithsonianmag.com/rss/arts-culture/
 +Art | https://www.openculture.com/feed
 +Art | https://commons.wikimedia.org/w/api.php?action=featuredfeed&feed=potd&feedformat=atom
+# Positive vibes: the first tab. Good news from around the world.
++Positive vibes | https://www.positive.news/feed/
++Positive vibes | https://www.goodnewsnetwork.org/feed/
++Positive vibes | https://reasonstobecheerful.world/feed/
++Positive vibes | https://www.theguardian.com/world/series/the-upside/rss
++Positive vibes | https://www.optimistdaily.com/feed/
++Positive vibes | https://news.google.com/rss/search?q=%22good+news%22+OR+breakthrough+OR+rescued+OR+recovered+when:2d&hl=en-US&gl=US&ceid=US:en

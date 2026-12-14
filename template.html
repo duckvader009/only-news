@@ -115,7 +115,7 @@ const GISCUS_CATEGORY_ID = "/*GISCUS_CATEGORY_ID*/";
 const useGiscus = /^DIC_/.test(GISCUS_CATEGORY_ID);
 const useDisqus = /^[a-z0-9-]{2,}$/i.test(DISQUS_SHORTNAME) && !DISQUS_SHORTNAME.includes("*");
 const commentsOn = useGiscus || useDisqus || /^[0-9a-f-]{20,}$/i.test(CUSDIS_APP_ID);
-const TOP = "Top stories", SAVED = "Saved";
+const TOP = "Top stories", SAVED = "Saved", POS = "Positive vibes";
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let mode = localStorage.getItem("on_mode") || "cards";
 let saved = store("on_saved", []);
@@ -126,7 +126,7 @@ const persist = () => {
 };
 const $ = id => document.getElementById(id);
 let mute = []; try { mute = JSON.parse(localStorage.getItem("on_mute")) || []; } catch {}
-let current = sessionStorage.getItem("on_tab") || TOP;
+let current = sessionStorage.getItem("on_tab") || POS;
 
 function ago(sec) {
   if (!sec) return "";
@@ -138,19 +138,21 @@ function ago(sec) {
 function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 
 function render() {
-  const disc = DATA.discover_topics || [];
-  const tabs = [TOP, ...DATA.topics, ...(disc.length ? ["Discover", ...disc] : []), ...(saved.length ? [SAVED] : [])];
+  const allDisc = DATA.discover_topics || [];
+  const hasPos = allDisc.includes(POS);
+  const disc = allDisc.filter(t => t !== POS);
+  const tabs = [...(hasPos ? [POS] : []), TOP, ...DATA.topics, ...(disc.length ? ["Discover", ...disc] : []), ...(saved.length ? [SAVED] : [])];
   if (!tabs.includes(current)) current = TOP;
   $("tabs").innerHTML = "";
   for (const t of tabs) {
-    const b = el("button", { textContent: t === "Discover" ? "✦ Discover" : t === SAVED ? `★ Saved (${saved.length})` : t, className: (t === current ? "on " : "") + (t === "Discover" || disc.includes(t) ? "disc" : "") });
+    const b = el("button", { textContent: t === "Discover" ? "✦ Discover" : t === SAVED ? `★ Saved (${saved.length})` : t === POS ? "☀ Positive vibes" : t, className: (t === current ? "on " : "") + (t === "Discover" || disc.includes(t) ? "disc" : "") });
     b.onclick = () => { current = t; sessionStorage.setItem("on_tab", t); render(); scrollTo(0, 0); };
     $("tabs").append(b);
   }
   const muted = s => mute.some(w => w && s.title.toLowerCase().includes(w.toLowerCase()));
   const stories = current === SAVED ? saved.slice().reverse() : DATA.stories.filter(s => !muted(s))
-    .filter(s => current === TOP ? !s.discover : s.topics.includes(current))
-    .sort((a, b) => b.score - a.score).slice(0, current === TOP ? 40 : current === "Discover" ? 60 : 30);
+    .filter(s => current === TOP ? !s.discover : current === "Discover" ? s.topics.includes("Discover") && !s.topics.includes(POS) : s.topics.includes(current))
+    .sort((a, b) => b.score - a.score).slice(0, current === TOP ? 40 : current === "Discover" ? 60 : current === POS ? 25 : 30);
   $("mCards").className = mode === "cards" ? "on" : ""; $("mList").className = mode === "list" ? "on" : "";
   const cards = mode === "cards" && current !== SAVED;
   $("deckWrap").style.display = cards ? "" : "none";
@@ -189,7 +191,7 @@ function renderList(stories) {
     li.append(body);
     $("list").append(li);
   });
-  $("status").textContent = (current === "Discover" || disc.includes(current)) ? `${stories.length} things to learn · updated ${ago(DATA.built) || "just now"}` : `${stories.length} stories · updated ${ago(DATA.built) || "just now"}`;
+  $("status").textContent = current === POS ? `${stories.length} good things happening · updated ${ago(DATA.built) || "just now"}` : (current === "Discover" || disc.includes(current)) ? `${stories.length} things to learn · updated ${ago(DATA.built) || "just now"}` : `${stories.length} stories · updated ${ago(DATA.built) || "just now"}`;
 }
 
 // ---------- Card deck ----------
@@ -230,7 +232,7 @@ function drawDeck() {
   dragify(top, deck[pos]);
   if (deck[pos + 2]?.image) { const pre = new Image(); pre.referrerPolicy = "no-referrer"; pre.src = deck[pos + 2].image; }
 }
-function deckStories() { return DATA.stories.filter(s => current === TOP ? !s.discover : s.topics.includes(current)); }
+function deckStories() { return DATA.stories.filter(s => current === TOP ? !s.discover : current === "Discover" ? s.topics.includes("Discover") && !s.topics.includes(POS) : s.topics.includes(current)); }
 function decide(dir) {
   const s = deck[pos]; if (!s) return;
   const card = $("deck").querySelector(".card:not(.behind)");

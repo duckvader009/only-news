@@ -98,7 +98,8 @@ NAMES = {"bbc.co.uk": "BBC", "bbc.com": "BBC", "npr.org": "NPR", "aljazeera.com"
          "wikipedia.org": "Wikipedia", "wikimedia.org": "Wikimedia Commons", "hnrss.org": "Hacker News", "technologyreview.com": "MIT Technology Review",
          "visualcapitalist.com": "Visual Capitalist", "vividmaps.com": "Vivid Maps", "blogspot.com": "Maps Mania",
          "ourworldindata.org": "Our World in Data", "smithsonianmag.com": "Smithsonian", "publicdomainreview.org": "Public Domain Review",
-         "atlasobscura.com": "Atlas Obscura", "quantamagazine.org": "Quanta", "nautil.us": "Nautilus",
+         "atlasobscura.com": "Atlas Obscura", "quantamagazine.org": "Quanta", "nautil.us": "Nautilus", "positive.news": "Positive News", "goodnewsnetwork.org": "Good News Network",
+         "reasonstobecheerful.world": "Reasons to be Cheerful", "optimistdaily.com": "The Optimist Daily",
          "animenewsnetwork.com": "Anime News Network", "theartnewspaper.com": "The Art Newspaper", "artnet.com": "Artnet News",
          "hyperallergic.com": "Hyperallergic", "artnews.com": "ARTnews", "thisiscolossal.com": "Colossal", "openculture.com": "Open Culture", "gamesindustry.biz": "GamesIndustry.biz", "videogameschronicle.com": "VGC"}
 
@@ -184,8 +185,13 @@ def mostly_latin(t):
     return not letters or sum(ch.isascii() for ch in letters) / len(letters) > 0.8
 
 
+GLOOM = re.compile(r"\b(kill(s|ed|ing)?|dead|deaths?|died|dies|murder\w*|war|attack\w*|shooting|bomb\w*|blast|crash\w*|disaster|tragedy|abuse|assault|rape|terror\w*|hate|racis\w*|crisis|scandal|lawsuit|sued|fraud|layoffs?|recession|threat\w*|warns?|fears?|feared|dying|victims?|injured|arrest\w*)\b", re.I)
+
+
 def keep_discover(it):
     if not it["title"] or not it["link"] or not mostly_latin(it["title"]):
+        return False
+    if it["topic"] == "Positive vibes" and (GLOOM.search(it["title"]) or GLOOM.search((it.get("summary") or "")[:200])):
         return False
     if DISCOVER_FLUFF.search(it["title"]) or OPINION_URL.search(it["link"]):
         return False
