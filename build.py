@@ -88,7 +88,13 @@ NAMES = {"bbc.co.uk": "BBC", "bbc.com": "BBC", "npr.org": "NPR", "aljazeera.com"
          "dw.com": "DW", "cbc.ca": "CBC", "skynews.com": "Sky News", "euronews.com": "Euronews", "politico.eu": "Politico Europe",
          "notesfrompoland.com": "Notes from Poland", "thehindu.com": "The Hindu", "feedburner.com": "NDTV", "ndtv.com": "NDTV",
          "hindustantimes.com": "Hindustan Times", "sciencedaily.com": "ScienceDaily", "arstechnica.com": "Ars Technica",
-         "theverge.com": "The Verge", "phys.org": "Phys.org"}
+         "theverge.com": "The Verge", "phys.org": "Phys.org", "pcgamer.com": "PC Gamer", "eurogamer.net": "Eurogamer",
+         "rockpapershotgun.com": "Rock Paper Shotgun", "polygon.com": "Polygon", "historytoday.com": "History Today",
+         "wikipedia.org": "Wikipedia", "hnrss.org": "Hacker News", "technologyreview.com": "MIT Technology Review",
+         "visualcapitalist.com": "Visual Capitalist", "vividmaps.com": "Vivid Maps", "blogspot.com": "Maps Mania",
+         "ourworldindata.org": "Our World in Data", "smithsonianmag.com": "Smithsonian", "publicdomainreview.org": "Public Domain Review",
+         "atlasobscura.com": "Atlas Obscura", "quantamagazine.org": "Quanta", "nautil.us": "Nautilus",
+         "animenewsnetwork.com": "Anime News Network", "gamesindustry.biz": "GamesIndustry.biz", "videogameschronicle.com": "VGC"}
 
 
 def nice_source(name, url):
@@ -135,7 +141,7 @@ def parse_feed(xml_text):
         for i in entries:
             title = html.unescape(text(child(i, "title")))
             src = source
-            s = child(i, "source")
+            s = child(i, "source") if any(local(c.tag) == "source" and c.get("url") for c in i) else None
             if s is not None and text(s):
                 src = text(s)
                 if title.endswith(" - " + src):
@@ -167,8 +173,13 @@ def parse_feed(xml_text):
 DISCOVER_FLUFF = re.compile(r"\b(deals?|discount|coupon|sale\b|sponsored|horoscope|best .{1,30} to buy|buying guide|how to watch|hints?|answers? (today|for)|wordle|connections|crossword|giveaway|price drop|pre-?order)\b", re.I)
 
 
+def mostly_latin(t):
+    letters = [ch for ch in t if ch.isalpha()]
+    return not letters or sum(ch.isascii() for ch in letters) / len(letters) > 0.8
+
+
 def keep_discover(it):
-    if not it["title"] or not it["link"]:
+    if not it["title"] or not it["link"] or not mostly_latin(it["title"]):
         return False
     if DISCOVER_FLUFF.search(it["title"]) or OPINION_URL.search(it["link"]):
         return False
@@ -321,7 +332,7 @@ def get_feed(f):
         for n, it in enumerate(items):
             it["topic"], it["rank"], it["discover"] = topic, n, discover
             if "news.google.com" not in url:
-                it["source"] = nice_source(it["source"], url)
+                it["source"] = nice_source(it.get("feed_source", it["source"]), url)
         return items, None
     except Exception as e:
         return [], f"{urlparse(url).hostname}: {e}"

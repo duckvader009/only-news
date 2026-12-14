@@ -52,5 +52,7 @@ US | https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml
 +Games | https://www.eurogamer.net/feed
 +Games | https://www.pcgamer.com/rss/
 +Games | https://www.polygon.com/rss/index.xml
++Games | https://www.gamesindustry.biz/feed
++Games | https://www.videogameschronicle.com/feed/
 +Anime | https://www.animenewsnetwork.com/all/rss.xml?ann-edition=w
 +Anime | https://news.google.com/rss/search?q=%22JoJo%27s+Bizarre+Adventure%22+when:7d&hl=en-US&gl=US&ceid=US:en
