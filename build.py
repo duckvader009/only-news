@@ -16,7 +16,7 @@ NOW = time.time()
 
 OPINION = re.compile(r"\b(opinion|op-ed|oped|editorial|commentary|analysis|column|perspective|letters? to the editor|live updates|live blog|as it happened)\b", re.I)
 OPINION_URL = re.compile(r"/(opinion|opinions|commentisfree|editorials?|op-ed|columns?|columnists?|blogs?|live)/", re.I)
-FLUFF = re.compile(r"\b(horoscope|astrology|zodiac|quiz|crossword|wordle|sudoku|recipe|in pictures|photos?:|watch:|video:|podcast|newsletter|best deals|deals of the day|black friday deals|discount code|coupon|best .{1,30} to buy|buying guide|review:|gold (price|rate)|petrol price|weather (today|update)|traffic advisory|hostel|admission|exam (date|result)|results? (declared|out)|admit card|answer key|lottery|wishes|quotes|celebrity|bollywood|box office|ott release|bigg boss|kardashian|royal family|fashion|lifestyle)\b", re.I)
+FLUFF = re.compile(r"\b(horoscope|astrology|zodiac|quiz|crossword|wordle|sudoku|recipe|in pictures|photos?:|watch:|video:|podcast|newsletter|best deals|deals of the day|black friday deals|discount code|coupon|best .{1,30} to buy|buying guide|review:|gold (price|rate)|petrol price|weather (today|update)|traffic advisory|hostel|admission|exam (date|result)|results? (declared|out)|admit card|answer key|lottery|wishes|quotes|celebrity|bollywood|box office|ott release|bigg boss|kardashian|royal family|fashion|lifestyle|(sells?|sold|buys?|bought) .{0,25}(flats?|apartments?|bungalow|mansion|house|home)s?)\b|(?-i:\bLIVE\b)|\blive:", re.I)
 STOP = set(("the a an and or but of to in on at for from by with as is are was were be been has have had it its this that these those "
             "after before over under into about amid against says said say new news more than not no will would can could may might who what why how "
             "when where which their they them he she his her you your we our up out off first last two three one year years day days week "
@@ -160,6 +160,19 @@ def rank_stories(items):
             best["items"].append(it); best["tokens"] |= tk
         else:
             clusters.append({"tokens": set(tk), "items": [it]})
+    # Second pass: merge groups that turned out to be the same story.
+    merged = True
+    while merged:
+        merged = False
+        for a in range(len(clusters)):
+            for b in range(a + 1, len(clusters)):
+                ta, tb = clusters[a]["tokens"], clusters[b]["tokens"]
+                inter = len(ta & tb)
+                if inter >= 3 and inter / min(len(ta), len(tb)) >= 0.3:
+                    clusters[a]["items"] += clusters[b]["items"]; clusters[a]["tokens"] |= tb
+                    del clusters[b]; merged = True; break
+            if merged:
+                break
     out = []
     for c in clusters:
         its = c["items"]
