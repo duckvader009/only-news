@@ -30,7 +30,6 @@ India | https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en
 India | https://www.thehindu.com/news/national/feeder/default.rss
 India | https://feeds.feedburner.com/ndtvnews-top-stories
 India | https://feeds.feedburner.com/ScrollinArticles.rss
-India | https://theprint.in/feed/
 India | https://www.livemint.com/rss/news
 India | https://www.theguardian.com/world/india/rss
 Mumbai | https://www.hindustantimes.com/feeds/rss/cities/mumbai-news/rssfeed.xml
@@ -65,7 +64,6 @@ US | https://news.google.com/rss/search?q=site:apnews.com+us+when:1d&hl=en-US&gl
 +History | https://daily.jstor.org/feed/
 +History | https://www.medievalists.net/feed/
 +History | https://www.heritagedaily.com/feed
-+History | https://www.todayifoundout.com/feed/
 +History | https://publicdomainreview.org/rss.xml
 +Curious | https://www.atlasobscura.com/feeds/latest
 +Curious | https://www.quantamagazine.org/feed/
@@ -95,7 +93,6 @@ US | https://news.google.com/rss/search?q=site:apnews.com+us+when:1d&hl=en-US&gl
 +Positive vibes [India] | https://news.google.com/rss/search?q=India+(ISRO+OR+milestone+OR+%22record+high%22+OR+inaugurated+OR+breakthrough+OR+%22first+time%22+OR+award+OR+innovation)+when:2d&hl=en-IN&gl=IN&ceid=IN:en
 +Positive vibes | https://www.goodnewsnetwork.org/feed/
 +Positive vibes | https://reasonstobecheerful.world/feed/
-+Positive vibes | https://www.theguardian.com/world/series/the-upside/rss
 +Positive vibes | https://www.optimistdaily.com/feed/
 +Positive vibes | https://www.goodgoodgood.co/articles/rss.xml
 +Positive vibes | https://www.theguardian.com/environment/series/the-upside/rss

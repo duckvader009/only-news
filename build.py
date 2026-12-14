@@ -32,7 +32,11 @@ def fetch(url, timeout=20):
     req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, */*",
                                                "Accept-Language": "en-US,en;q=0.9"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode(r.headers.get_content_charset() or "utf-8", errors="replace")
+        data = r.read()
+        if data[:2] == b"\x1f\x8b":  # some servers gzip even when not asked
+            import gzip
+            data = gzip.decompress(data)
+        return data.decode(r.headers.get_content_charset() or "utf-8", errors="replace")
 
 
 def strip_html(s):
@@ -138,8 +142,32 @@ def feed_image(el, desc_html=""):
     return best, best_w
 
 
+def parse_feed_lenient(xml_text):
+    """Regex fallback for feeds with broken XML (stray & or HTML in titles)."""
+    channel_title = re.search(r"(?is)<channel>.*?<title>(.*?)</title>", xml_text)
+    source = strip_html(re.sub(r"<!\[CDATA\[|\]\]>", "", channel_title.group(1))) if channel_title else ""
+
+    def tag(block, name):
+        m = re.search(rf"(?is)<{name}[^>]*>(.*?)</{name}>", block)
+        return re.sub(r"(?s)<!\[CDATA\[(.*?)\]\]>", r"\1", m.group(1)).strip() if m else ""
+    items = []
+    for block in re.findall(r"(?is)<item[ >].*?</item>", xml_text)[:40]:
+        title = html.unescape(strip_html(tag(block, "title")))
+        desc = tag(block, "description")
+        img = re.search(r'<(?:media:content|media:thumbnail|enclosure)[^>]+url="([^"]+)"', block)
+        items.append({"title": title, "link": html.unescape(strip_html(tag(block, "link"))), "summary": make_summary(desc, title),
+                      "image": img.group(1) if img else "", "image_w": 0, "date": to_unix(tag(block, "pubDate")),
+                      "category": " ".join(strip_html(c) for c in re.findall(r"(?is)<category[^>]*>(.*?)</category>", block)), "source": source})
+    if not items:
+        raise ValueError("not an RSS or Atom feed")
+    return items
+
+
 def parse_feed(xml_text):
-    root = ET.fromstring(xml_text.lstrip("﻿").encode("utf-8"))
+    try:
+        root = ET.fromstring(xml_text.lstrip("\ufeff").encode("utf-8"))
+    except ET.ParseError:
+        return parse_feed_lenient(xml_text)
     items = []
     if local(root.tag) == "rss" or local(root.tag) == "RDF":
         channel = child(root, "channel")
