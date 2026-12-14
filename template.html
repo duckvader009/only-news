@@ -48,7 +48,11 @@
   #detail, #sheet { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:5; display:none; }
   #detail .panel, #sheet .panel { position:absolute; left:0; right:0; bottom:0; max-height:85vh; overflow:auto; background:var(--card); border-radius:18px 18px 0 0; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); max-width:760px; margin:0 auto; }
   #sheet .panel h2 { font-size:16px; margin:0 32px 4px 0; }
-  #detail .close, #sheet .close { position:absolute; top:12px; right:12px; }
+  #detail .close, #sheet .close { position:sticky; top:0; float:right; z-index:3; width:40px; height:40px; padding:0; font-size:18px; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  #detail .panel, #sheet .panel { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .closebar { position:sticky; bottom:0; display:flex; justify-content:center; padding:12px 0 4px; background:linear-gradient(transparent, var(--card) 35%); }
+  .closebar button { width:100%; max-width:420px; padding:12px; font-weight:600; }
+  body.locked { overflow:hidden; }
   .mode { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
   .mode button { border:none; border-radius:0; padding:7px 12px; }
   .mode button.on { background:var(--accent); color:var(--bg); }
@@ -98,6 +102,7 @@
 <div id="detail" class="sheetlike"><div class="panel">
   <button class="close" id="closeDetail">✕</button>
   <div id="detailBody"></div>
+  <div class="closebar"><button id="closeDetail2">Close</button></div>
 </div></div>
 <div id="sheet"><div class="panel">
   <button class="close" id="closeSheet">✕</button>
@@ -106,6 +111,7 @@
   <div id="cusdis_thread" data-host="https://cusdis.com"></div>
   <div id="disqus_thread"></div>
   <div id="giscus_box"></div>
+  <div class="closebar"><button id="closeSheet2">Close</button></div>
 </div></div>
 <script>
 const DATA = /*DATA*/null;
@@ -288,10 +294,12 @@ function openDetail(s) {
   const sh = el("button", { textContent: "Share" }); sh.onclick = () => shareStory(s); acts.append(sh);
   if (commentsOn) { const c = el("button", { textContent: "Comments" }); c.onclick = () => { closeDetail(); openComments(s); }; acts.append(c); }
   b.append(acts);
-  $("detail").style.display = "block";
+  $("detail").style.display = "block"; document.body.classList.add("locked");
+  $("detail").querySelector(".panel").scrollTop = 0;
 }
-function closeDetail() { $("detail").style.display = "none"; }
-$("closeDetail").onclick = closeDetail;
+function closeDetail() { $("detail").style.display = "none"; document.body.classList.remove("locked"); }
+function closeSheet() { $("sheet").style.display = "none"; document.body.classList.remove("locked"); }
+$("closeDetail").onclick = closeDetail; $("closeDetail2").onclick = closeDetail; $("closeSheet2").onclick = closeSheet;
 $("detail").onclick = e => { if (e.target.id === "detail") closeDetail(); };
 $("bSkip").onclick = () => decide(-1);
 $("bSave").onclick = () => decide(1);
@@ -300,7 +308,7 @@ addEventListener("keydown", e => {
   if (mode !== "cards" || $("deckWrap").style.display === "none" || e.target.tagName === "TEXTAREA") return;
   if (e.key === "ArrowLeft") decide(-1); else if (e.key === "ArrowRight") decide(1);
   else if (e.key === "ArrowUp" || e.key === " ") { e.preventDefault(); deck[pos] && openDetail(deck[pos]); }
-  else if (e.key === "Escape") closeDetail();
+  else if (e.key === "Escape") { closeDetail(); closeSheet(); }
 });
 $("mCards").onclick = () => { mode = "cards"; localStorage.setItem("on_mode", mode); render(); };
 $("mList").onclick = () => { mode = "list"; localStorage.setItem("on_mode", mode); render(); };
@@ -315,7 +323,7 @@ let disqusLoaded = false;
 function openDisqus(s) {
   const cfg = function () { this.page.url = s.link; this.page.identifier = s.link.slice(0, 200); this.page.title = s.title; };
   $("sheetTitle").textContent = s.title;
-  $("sheet").style.display = "block";
+  $("sheet").style.display = "block"; document.body.classList.add("locked");
   if (!disqusLoaded) {
     disqusLoaded = true;
     window.disqus_config = cfg;
@@ -326,7 +334,7 @@ function openDisqus(s) {
 function openGiscus(s) {
   $("sheetTitle").textContent = s.title;
   $("sheetNote").textContent = "Comment with your GitHub account. Be kind, it's just friends here.";
-  $("sheet").style.display = "block";
+  $("sheet").style.display = "block"; document.body.classList.add("locked");
   const box = $("giscus_box"); box.innerHTML = "";
   const sc = document.createElement("script");
   const attrs = { src: "https://giscus.app/client.js", "data-repo": "duckvader009/only-news", "data-repo-id": "R_kgDOWS1ung",
@@ -347,15 +355,15 @@ function openComments(s) {
   t.setAttribute("data-page-title", s.title);
   t.setAttribute("data-theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   $("sheetTitle").textContent = s.title;
-  $("sheet").style.display = "block";
+  $("sheet").style.display = "block"; document.body.classList.add("locked");
   if (!cusdisLoaded) {
     cusdisLoaded = true;
     const sc = document.createElement("script"); sc.src = "https://cusdis.com/js/cusdis.es.js"; sc.async = true; sc.defer = true;
     document.body.append(sc);
   } else if (window.CUSDIS) { window.CUSDIS.initial(); }
 }
-$("closeSheet").onclick = () => { $("sheet").style.display = "none"; };
-$("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").style.display = "none"; };
+$("closeSheet").onclick = closeSheet;
+$("sheet").onclick = e => { if (e.target.id === "sheet") closeSheet(); };
 $("gear").onclick = () => { const s = $("settings"); s.style.display = s.style.display === "block" ? "none" : "block"; $("mute").value = mute.join("\n"); };
 $("save").onclick = () => {
   mute = $("mute").value.split("\n").map(s => s.trim()).filter(Boolean);
