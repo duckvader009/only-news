@@ -95,4 +95,3 @@ US | https://news.google.com/rss/search?q=site:apnews.com+us+when:1d&hl=en-US&gl
 +Positive vibes | https://reasonstobecheerful.world/feed/
 +Positive vibes | https://www.optimistdaily.com/feed/
 +Positive vibes | https://www.goodgoodgood.co/articles/rss.xml
-+Positive vibes | https://www.theguardian.com/environment/series/the-upside/rss

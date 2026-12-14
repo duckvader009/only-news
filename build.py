@@ -485,7 +485,19 @@ def load_feeds():
     return feeds
 
 
+import threading
+_google_lock = threading.Lock()
+
+
 def get_feed(f):
+    if "news.google.com" in f[1]:
+        with _google_lock:  # one Google News request at a time, spaced out, to avoid rate limits
+            time.sleep(1.5)
+            return _get_feed(f)
+    return _get_feed(f)
+
+
+def _get_feed(f):
     topic, url, discover, region = f
     try:
         items = parse_feed(fetch(url))
