@@ -429,7 +429,7 @@ def article_preview(url, title="", summary=""):
     body = _json_ld_body(page)
     raw = []
     if body:
-        raw = [html.unescape(strip_html(x)) for x in re.split(r"\n\s*\n|\n|(?<=[.!?][\"”’]?)\s{2,}", body) if x.strip()]
+        raw = [html.unescape(strip_html(x)) for x in re.split(r"\n+|\s{3,}", body) if x.strip()]
         if len(raw) == 1 and len(raw[0]) > 700:  # one blob: split into ~3-sentence chunks
             sents = re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", raw[0])
             raw = [" ".join(sents[i:i + 3]) for i in range(0, len(sents), 3)]
@@ -521,6 +521,12 @@ def build(fetch_previews=True):
     chosen += disc_chosen
     if fetch_previews:
         def prev(s):
+            try:
+                return _prev(s)
+            except Exception:
+                return [], s["link"], ""
+
+        def _prev(s):
             img = ""
             for u in [s["link"]] + s["alt"]:
                 p, im = article_preview(u, s["title"], s.get("summary", ""))
