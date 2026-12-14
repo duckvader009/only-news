@@ -200,11 +200,16 @@ def keep_discover(it):
     return True
 
 
-def pick_discover(items, per_source=4):
-    """Newest posts, mixing sources: take each source's newest, then each source's second newest, and so on."""
+HOOK = re.compile(r"\b(why|how|what|who was|strange|bizarre|weird|mystery|mysterious|secret|forgotten|lost|hidden|discovered|unearthed|uncovered|surprising|myth|legend|untold|the story of|real story|truth about|first|oldest|largest|deadliest|greatest)\b", re.I)
+
+
+def pick_discover(items, per_source=4, hooks=False):
+    """Newest posts, mixing sources: take each source's newest, then each source's second newest, and so on.
+    Google News results share one slot so they can't crowd out real sources. With hooks, curious titles go first."""
     by_src = {}
-    for it in sorted(items, key=lambda i: -(i["date"] or 0)):
-        by_src.setdefault(it["source"], []).append(it)
+    key = (lambda i: (not HOOK.search(i["title"]), -(i["date"] or 0))) if hooks else (lambda i: -(i["date"] or 0))
+    for it in sorted(items, key=key):
+        by_src.setdefault("google" if it.get("via_google") else it["source"], []).append(it)
     out = []
     for round_ in range(per_source):
         batch = [lst[round_] for lst in by_src.values() if len(lst) > round_]
@@ -337,8 +342,18 @@ def rank_stories(items):
                     "summary": lead["summary"],
                     "image": lead.get("image") or next((i["image"] for i in its if i.get("image")), ""),
                     "image_w": lead.get("image_w", 0) if lead.get("image") else max([i.get("image_w", 0) for i in its if i.get("image")] or [0]),
-                    "alt": [i["link"] for i in its if i is not lead and "news.google.com" not in i["link"]][:3]})
+                    "alt": [i["link"] for i in its if i is not lead and "news.google.com" not in i["link"]][:3], "_items": its})
     out.sort(key=lambda c: -c["score"])
+    # Show each story through the outlet used least so far, so no one outlet dominates.
+    used = {}
+    for c, its in sorted(((c, c.pop("_items")) for c in out), key=lambda x: -x[0]["score"]):
+        options = [i for i in its if i["summary"] or i.get("image")] or its
+        lead = min(options, key=lambda i: (used.get(i["source"], 0), not i["summary"], not i.get("image"), i["rank"]))
+        used[lead["source"]] = used.get(lead["source"], 0) + 1
+        c.update({"title": lead["title"], "link": lead["link"], "source": lead["source"], "summary": lead["summary"] or c["summary"],
+                  "image": lead.get("image") or c["image"], "image_w": lead.get("image_w", 0) if lead.get("image") else c["image_w"],
+                  "alt": [i["link"] for i in its if i is not lead and "news.google.com" not in i["link"]][:3]})
+        c["sources"] = [lead["source"]] + [x for x in c["sources"] if x != lead["source"]]
     return out
 
 
@@ -355,31 +370,76 @@ def og_image(page):
     return ""
 
 
-def article_preview(url):
-    """(paragraphs, og:image) for an article page."""
+JUNK_P = re.compile(r"^(published|updated|last updated|written by|by\s+[A-Z]|image:|photo:|picture:|file photo|read more|also read|also watch|watch:|follow us|click here|subscribe|sign up|advertisement|share this|copyright|©|getty images|reuters/|ap photo)", re.I)
+DATELINE = re.compile(r"^[A-Z][A-Za-z .,'()/-]{2,40}?\s*(\([A-Za-z ]+\))?\s*[:—–-]\s+")
+
+
+def _similar(a, b):
+    ta, tb = tokens(a), tokens(b)
+    if not ta or not tb:
+        return False
+    return len(ta & tb) / min(len(ta), len(tb)) >= 0.6
+
+
+def _json_ld_body(page):
+    for m in re.finditer(r'(?is)<script[^>]+type="application/ld\+json"[^>]*>(.*?)</script>', page):
+        try:
+            data = json.loads(m.group(1).strip())
+        except Exception:
+            continue
+        stack = [data]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, list):
+                stack += d
+            elif isinstance(d, dict):
+                body = d.get("articleBody")
+                if isinstance(body, str) and len(body) > 200:
+                    return body
+                stack += [v for v in d.values() if isinstance(v, (dict, list))]
+    return ""
+
+
+def clean_paragraphs(raw, title, summary):
+    out, seen, total = [], set(), 0
+    for t in raw:
+        t = re.sub(r"\s+", " ", t).strip()
+        if len(t) < 70 or SKIP_P.search(t) or JUNK_P.search(t):
+            continue
+        t = DATELINE.sub("", t, count=1) if DATELINE.match(t) and len(DATELINE.match(t).group(0)) < 40 else t
+        key = t[:80].lower()
+        if key in seen or (_similar(t, title) and len(t) < 1.5 * len(title) + 20) or (summary and _similar(t, summary) and len(t) < 1.2 * len(summary) + 20):
+            continue
+        if summary and (t in summary or summary[:120] in t):
+            continue
+        seen.add(key); out.append(t); total += len(t)
+        if len(out) >= 5 or total > 1600:
+            break
+    return out if total >= 150 else []
+
+
+def article_preview(url, title="", summary=""):
+    """(paragraphs, og:image) for an article page. Paragraphs that just repeat the headline or TLDR are dropped."""
     if "news.google.com" in url:
         return [], ""
     try:
         page = fetch(url, timeout=15)
     except Exception:
         return [], ""
-    scope = page
-    m = re.search(r"(?is)<article[^>]*>(.*?)</article>", page)
-    if m and len(m.group(1)) > 500:
-        scope = m.group(1)
-    paras, total = [], 0
-    for pm in re.finditer(r"(?is)<p[^>]*>(.*?)</p>", scope):
-        t = strip_html(pm.group(1))
-        if len(t) < 70 or SKIP_P.search(t):
-            continue
-        paras.append(t); total += len(t)
-        if len(paras) >= 5 or total > 1600:
-            break
-    if not paras:
-        og = re.search(r'<meta[^>]+(?:property|name)="(?:og:description|description)"[^>]+content="([^"]+)"', page)
-        if og:
-            paras.append(html.unescape(og.group(1)))
-    return paras, og_image(page)
+    body = _json_ld_body(page)
+    raw = []
+    if body:
+        raw = [html.unescape(strip_html(x)) for x in re.split(r"\n\s*\n|\n|(?<=[.!?][\"”’]?)\s{2,}", body) if x.strip()]
+        if len(raw) == 1 and len(raw[0]) > 700:  # one blob: split into ~3-sentence chunks
+            sents = re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", raw[0])
+            raw = [" ".join(sents[i:i + 3]) for i in range(0, len(sents), 3)]
+    if not body or not clean_paragraphs(raw, title, summary):
+        scope = page
+        m = re.search(r"(?is)<article[^>]*>(.*?)</article>", page)
+        if m and len(m.group(1)) > 500:
+            scope = m.group(1)
+        raw = [strip_html(pm.group(1)) for pm in re.finditer(r"(?is)<p[^>]*>(.*?)</p>", scope)]
+    return clean_paragraphs(raw, title, summary), og_image(page)
 
 
 def load_feeds():
@@ -388,18 +448,23 @@ def load_feeds():
         if line.strip().startswith("#") or "|" not in line:
             continue
         topic, url = [p.strip() for p in line.split("|", 1)]
+        region = ""
+        m = re.search(r"\[(\w+)\]\s*$", topic)
+        if m:
+            region, topic = m.group(1), topic[: m.start()].strip()
         if url.startswith("http"):
-            feeds.append((topic.lstrip("+").strip(), url, topic.startswith("+")))
+            feeds.append((topic.lstrip("+").strip(), url, topic.startswith("+"), region))
     return feeds
 
 
 def get_feed(f):
-    topic, url, discover = f
+    topic, url, discover, region = f
     try:
         items = parse_feed(fetch(url))
         for n, it in enumerate(items):
             it["topic"], it["rank"], it["discover"] = topic, n, discover
             it["via_google"] = "news.google.com" in url
+            it["region"] = region
             if "news.google.com" not in url:
                 it["source"] = nice_source(it.get("feed_source", it["source"]), url)
         return items, None
@@ -423,8 +488,8 @@ def build(fetch_previews=True):
             continue
         seen.add(i["link"]); uniq.append(i)
     stories = rank_stories(uniq)
-    topics = list(dict.fromkeys(t for t, _, d in feeds if not d))
-    discover_topics = list(dict.fromkeys(t for t, _, d in feeds if d))
+    topics = list(dict.fromkeys(t for t, _, d, _r in feeds if not d))
+    discover_topics = list(dict.fromkeys(t for t, _, d, _r in feeds if d))
     chosen = stories[:40]
     for t in topics:
         chosen += [s for s in stories if t in s["topics"]][:30]
@@ -434,7 +499,18 @@ def build(fetch_previews=True):
     seen_links = set()
     disc_chosen = []
     for t in discover_topics:
-        picked = pick_discover([i for i in disc_items if i["topic"] == t], per_source=6 if t == "Positive vibes" else 4)[:25]
+        pool = [i for i in disc_items if i["topic"] == t]
+        if t == "Positive vibes":
+            is_india = lambda i: i.get("region") == "India" or bool(PLACE_RE["India"].search(i["title"] + " " + (i.get("summary") or "")[:200]))
+            india = pick_discover([i for i in pool if is_india(i)], per_source=8)
+            world = pick_discover([i for i in pool if not is_india(i)], per_source=4)
+            picked = []
+            while (india or world) and len(picked) < 30:
+                want_india = sum(1 for x in picked if is_india(x)) < 0.7 * (len(picked) + 1)
+                src = india if (want_india and india) or not world else world
+                picked.append(src.pop(0))
+        else:
+            picked = pick_discover(pool, per_source=4, hooks=(t == "History"))[:25]
         for n, i in enumerate(picked):
             if i["link"] in seen_links:
                 continue
@@ -447,7 +523,7 @@ def build(fetch_previews=True):
         def prev(s):
             img = ""
             for u in [s["link"]] + s["alt"]:
-                p, im = article_preview(u)
+                p, im = article_preview(u, s["title"], s.get("summary", ""))
                 img = img or im
                 if p:
                     return p, u, img

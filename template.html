@@ -156,9 +156,13 @@ function render() {
     $("tabs").append(b);
   }
   const muted = s => mute.some(w => w && s.title.toLowerCase().includes(w.toLowerCase()));
-  const stories = current === SAVED ? saved.slice().reverse() : DATA.stories.filter(s => !muted(s))
+  let stories = current === SAVED ? saved.slice().reverse() : DATA.stories.filter(s => !muted(s))
     .filter(s => current === TOP ? !s.discover : current === "Discover" ? s.topics.includes("Discover") && !s.topics.includes(POS) : s.topics.includes(current))
-    .sort((a, b) => b.score - a.score).slice(0, current === TOP ? 40 : current === "Discover" ? 60 : current === POS ? 25 : 30);
+    .sort((a, b) => b.score - a.score);
+  const limit = current === TOP ? 40 : current === "Discover" ? 60 : current === POS ? 30 : 30;
+  const perOutlet = Math.max(3, Math.ceil(limit * 0.15)), used = {};
+  const capped = current === SAVED ? stories : stories.filter(s => (used[s.source] = (used[s.source] || 0) + 1) <= perOutlet);
+  stories.length = 0; stories.push(...capped.slice(0, limit));
   $("mCards").className = mode === "cards" ? "on" : ""; $("mList").className = mode === "list" ? "on" : "";
   const cards = mode === "cards" && current !== SAVED;
   $("deckWrap").style.display = cards ? "" : "none";
