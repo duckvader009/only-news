@@ -90,11 +90,12 @@ NAMES = {"bbc.co.uk": "BBC", "bbc.com": "BBC", "npr.org": "NPR", "aljazeera.com"
          "hindustantimes.com": "Hindustan Times", "sciencedaily.com": "ScienceDaily", "arstechnica.com": "Ars Technica",
          "theverge.com": "The Verge", "phys.org": "Phys.org", "pcgamer.com": "PC Gamer", "eurogamer.net": "Eurogamer",
          "rockpapershotgun.com": "Rock Paper Shotgun", "polygon.com": "Polygon", "historytoday.com": "History Today",
-         "wikipedia.org": "Wikipedia", "hnrss.org": "Hacker News", "technologyreview.com": "MIT Technology Review",
+         "wikipedia.org": "Wikipedia", "wikimedia.org": "Wikimedia Commons", "hnrss.org": "Hacker News", "technologyreview.com": "MIT Technology Review",
          "visualcapitalist.com": "Visual Capitalist", "vividmaps.com": "Vivid Maps", "blogspot.com": "Maps Mania",
          "ourworldindata.org": "Our World in Data", "smithsonianmag.com": "Smithsonian", "publicdomainreview.org": "Public Domain Review",
          "atlasobscura.com": "Atlas Obscura", "quantamagazine.org": "Quanta", "nautil.us": "Nautilus",
-         "animenewsnetwork.com": "Anime News Network", "gamesindustry.biz": "GamesIndustry.biz", "videogameschronicle.com": "VGC"}
+         "animenewsnetwork.com": "Anime News Network", "theartnewspaper.com": "The Art Newspaper", "artnet.com": "Artnet News",
+         "hyperallergic.com": "Hyperallergic", "artnews.com": "ARTnews", "thisiscolossal.com": "Colossal", "openculture.com": "Open Culture", "gamesindustry.biz": "GamesIndustry.biz", "videogameschronicle.com": "VGC"}
 
 
 def nice_source(name, url):

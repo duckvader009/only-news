@@ -45,10 +45,31 @@
   details a { color:var(--accent); font-size:14px; }
   .actions { display:flex; gap:8px; margin-top:10px; }
   .actions button { font-size:13px; padding:6px 12px; }
-  #sheet { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:5; display:none; }
-  #sheet .panel { position:absolute; left:0; right:0; bottom:0; max-height:85vh; overflow:auto; background:var(--card); border-radius:18px 18px 0 0; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); max-width:760px; margin:0 auto; }
+  #detail, #sheet { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:5; display:none; }
+  #detail .panel, #sheet .panel { position:absolute; left:0; right:0; bottom:0; max-height:85vh; overflow:auto; background:var(--card); border-radius:18px 18px 0 0; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); max-width:760px; margin:0 auto; }
   #sheet .panel h2 { font-size:16px; margin:0 32px 4px 0; }
-  #sheet .close { position:absolute; top:12px; right:12px; }
+  #detail .close, #sheet .close { position:absolute; top:12px; right:12px; }
+  .mode { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .mode button { border:none; border-radius:0; padding:7px 12px; }
+  .mode button.on { background:var(--accent); color:var(--bg); }
+  #deck { position:relative; height:calc(100vh - 190px); height:calc(100dvh - 190px - env(safe-area-inset-bottom)); min-height:420px; touch-action:pan-x pinch-zoom; }
+  .card { position:absolute; inset:0; background:var(--card); border:1px solid var(--line); border-radius:22px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 8px 28px rgba(0,0,0,.18); will-change:transform; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .card.behind { transform:scale(.95) translateY(14px); opacity:.7; pointer-events:none; }
+  .card .ph { flex:0 0 42%; background:linear-gradient(135deg,#2f5d8a,#151517); position:relative; overflow:hidden; }
+  .card .ph img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+  .card .cb { padding:16px 18px; display:flex; flex-direction:column; gap:6px; flex:1; min-height:0; }
+  .card .ct { font-size:21px; font-weight:720; line-height:1.25; letter-spacing:-0.01em; }
+  .card .cs { font-size:15px; line-height:1.45; opacity:.9; overflow:hidden; display:-webkit-box; -webkit-line-clamp:7; -webkit-box-orient:vertical; }
+  .card .hint { margin-top:auto; color:var(--muted); font-size:12px; text-align:center; }
+  .stamp { position:absolute; top:22px; padding:6px 14px; border:3px solid; border-radius:10px; font-weight:800; font-size:22px; opacity:0; text-transform:uppercase; z-index:2; background:rgba(0,0,0,.25); }
+  .stamp.save { left:18px; color:#4cd38a; transform:rotate(-12deg); }
+  .stamp.skip { right:18px; color:#ff6b6b; transform:rotate(12deg); }
+  .deckbar { display:flex; justify-content:center; align-items:center; gap:18px; margin:14px 0 6px; }
+  .deckbar button.big { width:58px; height:58px; border-radius:50%; font-size:24px; padding:0; }
+  .deckbar .count { color:var(--muted); font-size:13px; min-width:60px; text-align:center; }
+  .done { text-align:center; padding:60px 20px; }
+  .done h2 { margin:0 0 8px; }
+  #detail .panel p { margin:10px 0; }
   #settings { display:none; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
   textarea { width:100%; min-height:90px; font:inherit; font-size:15px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
   .note { color:var(--muted); font-size:13px; }
@@ -58,7 +79,7 @@
 <header>
   <div class="row">
     <div><h1>Only News</h1><div class="sub" id="status"></div></div>
-    <div class="row"><button id="reload">Refresh</button><button id="gear">Mute</button></div>
+    <div class="row"><div class="mode"><button id="mCards">Cards</button><button id="mList">List</button></div><button id="gear">Mute</button></div>
   </div>
   <div class="tabs" id="tabs"></div>
 </header>
@@ -68,9 +89,16 @@
     <textarea id="mute"></textarea>
     <button id="save">Save</button>
   </section>
+  <div id="deckWrap"><div id="deck"></div>
+    <div class="deckbar"><button class="big" id="bSkip" title="Skip (←)">✕</button><button id="bUndo" title="Undo">↺</button><span class="count" id="count"></span><button class="big" id="bSave" title="Save (→)">★</button></div>
+  </div>
   <ol id="list"></ol>
   <p class="note">Only the stories most outlets are covering. Opinion, analysis, live blogs and fluff are removed, and there are no public comment sections, only your friends'. Updates every hour.</p>
 </main>
+<div id="detail" class="sheetlike"><div class="panel">
+  <button class="close" id="closeDetail">✕</button>
+  <div id="detailBody"></div>
+</div></div>
 <div id="sheet"><div class="panel">
   <button class="close" id="closeSheet">✕</button>
   <h2 id="sheetTitle"></h2>
@@ -87,7 +115,15 @@ const GISCUS_CATEGORY_ID = "/*GISCUS_CATEGORY_ID*/";
 const useGiscus = /^DIC_/.test(GISCUS_CATEGORY_ID);
 const useDisqus = /^[a-z0-9-]{2,}$/i.test(DISQUS_SHORTNAME) && !DISQUS_SHORTNAME.includes("*");
 const commentsOn = useGiscus || useDisqus || /^[0-9a-f-]{20,}$/i.test(CUSDIS_APP_ID);
-const TOP = "Top stories";
+const TOP = "Top stories", SAVED = "Saved";
+const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+let mode = localStorage.getItem("on_mode") || "cards";
+let saved = store("on_saved", []);
+let seen = new Set(store("on_seen", []));
+const persist = () => {
+  localStorage.setItem("on_saved", JSON.stringify(saved.slice(-150)));
+  localStorage.setItem("on_seen", JSON.stringify([...seen].slice(-1500)));
+};
 const $ = id => document.getElementById(id);
 let mute = []; try { mute = JSON.parse(localStorage.getItem("on_mute")) || []; } catch {}
 let current = sessionStorage.getItem("on_tab") || TOP;
@@ -103,18 +139,27 @@ function el(tag, props, ...kids) { const e = Object.assign(document.createElemen
 
 function render() {
   const disc = DATA.discover_topics || [];
-  const tabs = [TOP, ...DATA.topics, ...(disc.length ? ["Discover", ...disc] : [])];
+  const tabs = [TOP, ...DATA.topics, ...(disc.length ? ["Discover", ...disc] : []), ...(saved.length ? [SAVED] : [])];
   if (!tabs.includes(current)) current = TOP;
   $("tabs").innerHTML = "";
   for (const t of tabs) {
-    const b = el("button", { textContent: t === "Discover" ? "✦ Discover" : t, className: (t === current ? "on " : "") + (t === "Discover" || disc.includes(t) ? "disc" : "") });
+    const b = el("button", { textContent: t === "Discover" ? "✦ Discover" : t === SAVED ? `★ Saved (${saved.length})` : t, className: (t === current ? "on " : "") + (t === "Discover" || disc.includes(t) ? "disc" : "") });
     b.onclick = () => { current = t; sessionStorage.setItem("on_tab", t); render(); scrollTo(0, 0); };
     $("tabs").append(b);
   }
   const muted = s => mute.some(w => w && s.title.toLowerCase().includes(w.toLowerCase()));
-  const stories = DATA.stories.filter(s => !muted(s))
+  const stories = current === SAVED ? saved.slice().reverse() : DATA.stories.filter(s => !muted(s))
     .filter(s => current === TOP ? !s.discover : s.topics.includes(current))
     .sort((a, b) => b.score - a.score).slice(0, current === TOP ? 40 : current === "Discover" ? 60 : 30);
+  $("mCards").className = mode === "cards" ? "on" : ""; $("mList").className = mode === "list" ? "on" : "";
+  const cards = mode === "cards" && current !== SAVED;
+  $("deckWrap").style.display = cards ? "" : "none";
+  $("list").style.display = cards ? "none" : "";
+  if (cards) { renderDeck(stories); return; }
+  renderList(stories);
+}
+
+function renderList(stories) {
   $("list").innerHTML = "";
   stories.forEach((s, n) => {
     const cover = s.sources.length > 1 ? `${s.sources.length} outlets · ${s.sources.slice(0, 3).join(", ")}${s.sources.length > 3 ? "…" : ""}` : s.source;
@@ -146,6 +191,117 @@ function render() {
   });
   $("status").textContent = (current === "Discover" || disc.includes(current)) ? `${stories.length} things to learn · updated ${ago(DATA.built) || "just now"}` : `${stories.length} stories · updated ${ago(DATA.built) || "just now"}`;
 }
+
+// ---------- Card deck ----------
+let deck = [], pos = 0, history = [];
+function renderDeck(stories) {
+  deck = stories.filter(s => !seen.has(s.link));
+  pos = 0; history = [];
+  drawDeck();
+}
+function cardFor(s, behind) {
+  const c = el("div", { className: "card" + (behind ? " behind" : "") });
+  const ph = el("div", { className: "ph" });
+  if (s.image) { const im = el("img", { src: s.image, alt: "", referrerPolicy: "no-referrer", draggable: false }); im.onerror = () => im.remove(); ph.append(im); }
+  ph.append(el("div", { className: "stamp save", textContent: "Save" }), el("div", { className: "stamp skip", textContent: "Skip" }));
+  const cover = s.sources.length > 1 ? `${s.sources.length} outlets · ${s.sources.slice(0, 2).join(", ")}` : s.source;
+  c.append(ph, el("div", { className: "cb" },
+    el("div", { className: "pill", textContent: s.topics[0] || "" }),
+    el("div", { className: "ct", textContent: s.title }),
+    el("div", { className: "meta", textContent: [cover, ago(s.date)].filter(Boolean).join(" · ") }),
+    s.summary ? el("div", { className: "cs", textContent: s.summary }) : "",
+    el("div", { className: "hint", textContent: "Tap to read more · ← skip · save →" })));
+  return c;
+}
+function drawDeck() {
+  const d = $("deck"); d.innerHTML = "";
+  $("count").textContent = deck.length ? `${Math.min(pos + 1, deck.length)} / ${deck.length}` : "";
+  $("bUndo").disabled = !history.length;
+  if (pos >= deck.length) {
+    d.append(el("div", { className: "done" }, el("h2", { textContent: "You're all caught up ✓" }),
+      el("p", { className: "note", textContent: "New stories arrive every hour." }),
+      el("button", { textContent: "See them again", onclick: () => { deckStories().forEach(s => seen.delete(s.link)); persist(); render(); } }), " ",
+      saved.length ? el("button", { textContent: `Open Saved (${saved.length})`, onclick: () => { current = SAVED; render(); } }) : ""));
+    return;
+  }
+  if (deck[pos + 1]) d.append(cardFor(deck[pos + 1], true));
+  const top = cardFor(deck[pos], false);
+  d.append(top);
+  dragify(top, deck[pos]);
+  if (deck[pos + 2]?.image) { const pre = new Image(); pre.referrerPolicy = "no-referrer"; pre.src = deck[pos + 2].image; }
+}
+function deckStories() { return DATA.stories.filter(s => current === TOP ? !s.discover : s.topics.includes(current)); }
+function decide(dir) {
+  const s = deck[pos]; if (!s) return;
+  const card = $("deck").querySelector(".card:not(.behind)");
+  history.push({ s, dir });
+  seen.add(s.link);
+  if (dir > 0 && !saved.some(x => x.link === s.link)) saved.push(s);
+  persist();
+  if (card) {
+    card.style.transition = "transform .28s ease-out, opacity .28s";
+    card.style.transform = `translateX(${dir * innerWidth * 1.2}px) rotate(${dir * 22}deg)`;
+    card.style.opacity = "0";
+  }
+  setTimeout(() => { pos++; drawDeck(); if (dir > 0) refreshSavedTab(); }, 230);
+}
+function refreshSavedTab() {
+  const b = [...$("tabs").children].find(x => x.textContent.startsWith("★"));
+  if (b) b.textContent = `★ Saved (${saved.length})`; else if (saved.length === 1) render();
+}
+function undo() {
+  const h = history.pop(); if (!h) return;
+  seen.delete(h.s.link);
+  if (h.dir > 0) saved = saved.filter(x => x.link !== h.s.link);
+  persist(); pos--; drawDeck();
+}
+function dragify(card, s) {
+  let x0 = 0, y0 = 0, dx = 0, dy = 0, dragging = false, moved = false;
+  const save = card.querySelector(".stamp.save"), skip = card.querySelector(".stamp.skip");
+  card.addEventListener("pointerdown", e => { dragging = true; moved = false; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; card.setPointerCapture(e.pointerId); card.style.transition = "none"; });
+  card.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    dx = e.clientX - x0; dy = e.clientY - y0;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+    card.style.transform = `translate(${dx}px, ${dy * 0.25}px) rotate(${dx / 18}deg)`;
+    save.style.opacity = Math.max(0, Math.min(1, dx / 90)); skip.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+  });
+  const end = () => {
+    if (!dragging) return; dragging = false;
+    if (Math.abs(dx) > 100) return decide(dx > 0 ? 1 : -1);
+    card.style.transition = "transform .2s"; card.style.transform = ""; save.style.opacity = skip.style.opacity = 0;
+    if (!moved) openDetail(s);
+  };
+  card.addEventListener("pointerup", end); card.addEventListener("pointercancel", end);
+}
+function openDetail(s) {
+  const b = $("detailBody"); b.innerHTML = "";
+  if (s.image) { const im = el("img", { src: s.image, alt: "", referrerPolicy: "no-referrer" }); im.style.cssText = "width:100%;border-radius:12px;margin:28px 0 8px;max-height:240px;object-fit:cover"; im.onerror = () => im.remove(); b.append(im); }
+  b.append(el("div", { className: "pill", textContent: s.topics[0] || "" }), el("h2", { textContent: s.title }),
+    el("div", { className: "meta", textContent: [s.sources.join(", "), ago(s.date)].filter(Boolean).join(" · ") }));
+  if (s.summary) b.append(el("p", { className: "tldr", textContent: s.summary }));
+  for (const p of (s.more || [])) b.append(el("p", { textContent: p }));
+  const acts = el("div", { className: "actions" },
+    el("a", { href: s.more_link || s.link, target: "_blank", rel: "noopener noreferrer", textContent: "Read the full article →" }));
+  const sh = el("button", { textContent: "Share" }); sh.onclick = () => shareStory(s); acts.append(sh);
+  if (commentsOn) { const c = el("button", { textContent: "Comments" }); c.onclick = () => { closeDetail(); openComments(s); }; acts.append(c); }
+  b.append(acts);
+  $("detail").style.display = "block";
+}
+function closeDetail() { $("detail").style.display = "none"; }
+$("closeDetail").onclick = closeDetail;
+$("detail").onclick = e => { if (e.target.id === "detail") closeDetail(); };
+$("bSkip").onclick = () => decide(-1);
+$("bSave").onclick = () => decide(1);
+$("bUndo").onclick = undo;
+addEventListener("keydown", e => {
+  if (mode !== "cards" || $("deckWrap").style.display === "none" || e.target.tagName === "TEXTAREA") return;
+  if (e.key === "ArrowLeft") decide(-1); else if (e.key === "ArrowRight") decide(1);
+  else if (e.key === "ArrowUp" || e.key === " ") { e.preventDefault(); deck[pos] && openDetail(deck[pos]); }
+  else if (e.key === "Escape") closeDetail();
+});
+$("mCards").onclick = () => { mode = "cards"; localStorage.setItem("on_mode", mode); render(); };
+$("mList").onclick = () => { mode = "list"; localStorage.setItem("on_mode", mode); render(); };
 
 async function shareStory(s) {
   const text = s.title + (s.summary ? "\n\n" + s.summary.slice(0, 200) : "");
@@ -198,7 +354,6 @@ function openComments(s) {
 }
 $("closeSheet").onclick = () => { $("sheet").style.display = "none"; };
 $("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").style.display = "none"; };
-$("reload").onclick = () => location.reload();
 $("gear").onclick = () => { const s = $("settings"); s.style.display = s.style.display === "block" ? "none" : "block"; $("mute").value = mute.join("\n"); };
 $("save").onclick = () => {
   mute = $("mute").value.split("\n").map(s => s.trim()).filter(Boolean);
