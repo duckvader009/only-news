@@ -33,3 +33,24 @@ Technology | https://feeds.bbci.co.uk/news/technology/rss.xml
 Technology | https://www.theverge.com/rss/index.xml
 US | https://feeds.npr.org/1001/rss.xml
 US | https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml
+# Discover: lines whose topic starts with + are not ranked by popularity. They mix sources and keep about a week of posts.
++Maps & data | https://www.visualcapitalist.com/feed/
++Maps & data | https://vividmaps.com/feed/
++Maps & data | https://googlemapsmania.blogspot.com/feeds/posts/default
++Maps & data | https://ourworldindata.org/atom.xml
++History | https://www.smithsonianmag.com/rss/history/
++History | https://publicdomainreview.org/rss.xml
++History | https://www.historytoday.com/feed/rss.xml
++History | https://en.wikipedia.org/w/api.php?action=featuredfeed&feed=onthisday&feedformat=atom
++Curious | https://www.atlasobscura.com/feeds/latest
++Curious | https://www.quantamagazine.org/feed/
++Curious | https://nautil.us/feed/
++Curious | https://en.wikipedia.org/w/api.php?action=featuredfeed&feed=featured&feedformat=atom
++Smart tech | https://hnrss.org/best
++Smart tech | https://www.technologyreview.com/feed/
++Games | https://www.rockpapershotgun.com/feed
++Games | https://www.eurogamer.net/feed
++Games | https://www.pcgamer.com/rss/
++Games | https://www.polygon.com/rss/index.xml
++Anime | https://www.animenewsnetwork.com/all/rss.xml?ann-edition=w
++Anime | https://news.google.com/rss/search?q=%22JoJo%27s+Bizarre+Adventure%22+when:7d&hl=en-US&gl=US&ceid=US:en

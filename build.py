@@ -164,6 +164,31 @@ def parse_feed(xml_text):
     return items[:40]
 
 
+DISCOVER_FLUFF = re.compile(r"\b(deals?|discount|coupon|sale\b|sponsored|horoscope|best .{1,30} to buy|buying guide|how to watch|hints?|answers? (today|for)|wordle|connections|crossword|giveaway|price drop|pre-?order)\b", re.I)
+
+
+def keep_discover(it):
+    if not it["title"] or not it["link"]:
+        return False
+    if DISCOVER_FLUFF.search(it["title"]) or OPINION_URL.search(it["link"]):
+        return False
+    if it["date"] and NOW - it["date"] > 7 * 24 * 3600:
+        return False
+    return True
+
+
+def pick_discover(items, per_source=4):
+    """Newest posts, mixing sources: take each source's newest, then each source's second newest, and so on."""
+    by_src = {}
+    for it in sorted(items, key=lambda i: -(i["date"] or 0)):
+        by_src.setdefault(it["source"], []).append(it)
+    out = []
+    for round_ in range(per_source):
+        batch = [lst[round_] for lst in by_src.values() if len(lst) > round_]
+        out += sorted(batch, key=lambda i: -(i["date"] or 0))
+    return out
+
+
 def keep(it):
     if not it["title"] or not it["link"]:
         return False
@@ -285,16 +310,16 @@ def load_feeds():
             continue
         topic, url = [p.strip() for p in line.split("|", 1)]
         if url.startswith("http"):
-            feeds.append((topic, url))
+            feeds.append((topic.lstrip("+").strip(), url, topic.startswith("+")))
     return feeds
 
 
 def get_feed(f):
-    topic, url = f
+    topic, url, discover = f
     try:
         items = parse_feed(fetch(url))
         for n, it in enumerate(items):
-            it["topic"], it["rank"] = topic, n
+            it["topic"], it["rank"], it["discover"] = topic, n, discover
             if "news.google.com" not in url:
                 it["source"] = nice_source(it["source"], url)
         return items, None
@@ -310,18 +335,34 @@ def build(fetch_previews=True):
             all_items += items
             if err:
                 failed.append(err)
-    kept = [i for i in all_items if keep(i)]
+    news_items = [i for i in all_items if not i["discover"]]
+    kept = [i for i in news_items if keep(i)]
     seen, uniq = set(), []
     for i in kept:
         if i["link"] in seen:
             continue
         seen.add(i["link"]); uniq.append(i)
     stories = rank_stories(uniq)
-    topics = list(dict.fromkeys(t for t, _ in feeds))
+    topics = list(dict.fromkeys(t for t, _, d in feeds if not d))
+    discover_topics = list(dict.fromkeys(t for t, _, d in feeds if d))
     chosen = stories[:40]
     for t in topics:
         chosen += [s for s in stories if t in s["topics"]][:30]
     chosen = list({id(s): s for s in chosen}.values())
+    # Discover: interesting reads, not ranked by popularity.
+    disc_items = [i for i in all_items if i["discover"] and keep_discover(i)]
+    seen_links = set()
+    disc_chosen = []
+    for t in discover_topics:
+        picked = pick_discover([i for i in disc_items if i["topic"] == t])[:20]
+        for n, i in enumerate(picked):
+            if i["link"] in seen_links:
+                continue
+            seen_links.add(i["link"])
+            disc_chosen.append({"score": 100 - n, "sources": [i["source"]], "topics": [t, "Discover"], "discover": True,
+                                "date": i["date"], "title": i["title"], "link": i["link"], "source": i["source"],
+                                "summary": i["summary"], "image": i.get("image", ""), "image_w": i.get("image_w", 0), "alt": []})
+    chosen += disc_chosen
     if fetch_previews:
         def prev(s):
             img = ""
@@ -337,7 +378,7 @@ def build(fetch_previews=True):
                 # Article's own share image is usually sharper than a feed thumbnail.
                 if im and (not s["image"] or s["image_w"] < 600):
                     s["image"] = im
-    data = {"built": int(NOW), "topics": topics, "stories": chosen, "failed": failed}
+    data = {"built": int(NOW), "topics": topics, "discover_topics": discover_topics, "stories": chosen, "failed": failed}
     tpl = (ROOT / "template.html").read_text(encoding="utf-8")
     app_id_file = ROOT / "cusdis-app-id.txt"
     app_id = app_id_file.read_text(encoding="utf-8").strip() if app_id_file.exists() else ""
@@ -349,6 +390,8 @@ def build(fetch_previews=True):
     for extra in ("manifest.json", "icon.svg"):
         if (ROOT / extra).exists():
             (site / extra).write_text((ROOT / extra).read_text(encoding="utf-8"), encoding="utf-8")
+    print(f"Discover: {len(disc_chosen)} picks from {len(disc_items)} items; per source:",
+          dict(sorted({src: sum(1 for d in disc_chosen if d['source'] == src) for src in {d['source'] for d in disc_chosen}}.items())))
     print(f"{len(all_items)} items from {len(feeds) - len(failed)}/{len(feeds)} feeds -> {len(stories)} stories, {len(chosen)} shown")
     for f in failed:
         print("  failed:", f)

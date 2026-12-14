@@ -23,6 +23,7 @@
   button { font:inherit; font-size:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:7px 14px; cursor:pointer; white-space:nowrap; }
   .tabs { display:flex; gap:6px; overflow-x:auto; padding:10px 0 12px; scrollbar-width:none; }
   .tabs::-webkit-scrollbar { display:none; }
+  .tabs button.disc { border-style:dashed; }
   .tabs button.on { background:var(--accent); color:var(--bg); border-color:var(--accent); }
   main { max-width:760px; margin:0 auto; padding:0 16px calc(40px + env(safe-area-inset-bottom)); }
   ol { list-style:none; margin:0; padding:0; }
@@ -95,18 +96,19 @@ function ago(sec) {
 function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 
 function render() {
-  const tabs = [TOP, ...DATA.topics];
+  const disc = DATA.discover_topics || [];
+  const tabs = [TOP, ...DATA.topics, ...(disc.length ? ["Discover", ...disc] : [])];
   if (!tabs.includes(current)) current = TOP;
   $("tabs").innerHTML = "";
   for (const t of tabs) {
-    const b = el("button", { textContent: t, className: t === current ? "on" : "" });
+    const b = el("button", { textContent: t === "Discover" ? "✦ Discover" : t, className: (t === current ? "on " : "") + (t === "Discover" || disc.includes(t) ? "disc" : "") });
     b.onclick = () => { current = t; sessionStorage.setItem("on_tab", t); render(); scrollTo(0, 0); };
     $("tabs").append(b);
   }
   const muted = s => mute.some(w => w && s.title.toLowerCase().includes(w.toLowerCase()));
   const stories = DATA.stories.filter(s => !muted(s))
-    .filter(s => current === TOP || s.topics.includes(current))
-    .sort((a, b) => b.score - a.score).slice(0, current === TOP ? 40 : 30);
+    .filter(s => current === TOP ? !s.discover : s.topics.includes(current))
+    .sort((a, b) => b.score - a.score).slice(0, current === TOP ? 40 : current === "Discover" ? 60 : 30);
   $("list").innerHTML = "";
   stories.forEach((s, n) => {
     const cover = s.sources.length > 1 ? `${s.sources.length} outlets · ${s.sources.slice(0, 3).join(", ")}${s.sources.length > 3 ? "…" : ""}` : s.source;
@@ -115,7 +117,7 @@ function render() {
     const img = s.image ? el("img", { src: s.image, alt: "", loading: n < 3 ? "eager" : "lazy", referrerPolicy: "no-referrer", decoding: "async" }) : null;
     if (img) img.onerror = () => img.remove();
     const head = el("div", {},
-      el("div", { className: "pill" }, el("span", { className: "rank", textContent: "#" + (n + 1) }), current === TOP ? (s.topics[0] || "") : current),
+      el("div", { className: "pill" }, s.discover ? "" : el("span", { className: "rank", textContent: "#" + (n + 1) }), current === TOP || current === "Discover" ? (s.topics[0] || "") : current),
       el("a", { className: "h", href: s.link, target: "_blank", rel: "noopener noreferrer", textContent: s.title }),
       el("div", { className: "meta", textContent: [cover, ago(s.date)].filter(Boolean).join(" · ") }));
     const body = el("div", { className: "body" });
@@ -136,7 +138,7 @@ function render() {
     li.append(body);
     $("list").append(li);
   });
-  $("status").textContent = `${stories.length} stories · updated ${ago(DATA.built) || "just now"}`;
+  $("status").textContent = (current === "Discover" || disc.includes(current)) ? `${stories.length} things to learn · updated ${ago(DATA.built) || "just now"}` : `${stories.length} stories · updated ${ago(DATA.built) || "just now"}`;
 }
 
 async function shareStory(s) {
