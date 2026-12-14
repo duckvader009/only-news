@@ -58,7 +58,6 @@ US | https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml
 +Anime | https://news.google.com/rss/search?q=%22JoJo%27s+Bizarre+Adventure%22+when:7d&hl=en-US&gl=US&ceid=US:en
 +Art | https://www.theartnewspaper.com/rss.xml
 +Art | https://news.artnet.com/feed
-+Art | https://hyperallergic.com/feed/
 +Art | https://www.artnews.com/feed/
 +Art | https://www.thisiscolossal.com/feed/
 +Art | https://www.smithsonianmag.com/rss/arts-culture/

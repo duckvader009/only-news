@@ -23,8 +23,13 @@ STOP = set(("the a an and or but of to in on at for from by with as is are was w
             "report reports latest live update updates top amid also just now").split())
 
 
+BOT_UA = "OnlyNewsDigest/1.0 (+https://github.com/duckvader009/only-news)"
+
+
 def fetch(url, timeout=20):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, */*",
+    host = urlparse(url).hostname or ""
+    ua = BOT_UA if host.endswith(("wikipedia.org", "wikimedia.org")) else UA  # Wikimedia asks bots to identify themselves
+    req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, */*",
                                                "Accept-Language": "en-US,en;q=0.9"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode(r.headers.get_content_charset() or "utf-8", errors="replace")
