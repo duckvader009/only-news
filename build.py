@@ -434,7 +434,7 @@ def build(fetch_previews=True):
     seen_links = set()
     disc_chosen = []
     for t in discover_topics:
-        picked = pick_discover([i for i in disc_items if i["topic"] == t])[:20]
+        picked = pick_discover([i for i in disc_items if i["topic"] == t], per_source=6 if t == "Positive vibes" else 4)[:25]
         for n, i in enumerate(picked):
             if i["link"] in seen_links:
                 continue
