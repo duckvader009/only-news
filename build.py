@@ -93,7 +93,15 @@ def text(el):
     return ("".join(el.itertext()) if el is not None else "").strip()
 
 
-NAMES = {"bbc.co.uk": "BBC", "bbc.com": "BBC", "npr.org": "NPR", "aljazeera.com": "Al Jazeera", "theguardian.com": "The Guardian",
+NAMES = {"bbci.co.uk": "BBC", "nytimes.com": "New York Times", "independent.co.uk": "The Independent", "lemonde.fr": "Le Monde",
+         "livemint.com": "Mint", "mid-day.com": "Mid-day", "scmp.com": "South China Morning Post", "japantimes.co.jp": "Japan Times",
+         "abc.net.au": "ABC News (Australia)", "channelnewsasia.com": "CNA", "kyivindependent.com": "Kyiv Independent",
+         "rferl.org": "RFE/RL", "thehill.com": "The Hill", "newscientist.com": "New Scientist", "sciencenews.org": "Science News",
+         "nature.com": "Nature", "wired.com": "Wired", "techcrunch.com": "TechCrunch", "engadget.com": "Engadget",
+         "yourstory.com": "YourStory", "thebetterindia.com": "The Better India", "thelogicalindian.com": "The Logical Indian",
+         "medievalists.net": "Medievalists.net", "historyextra.com": "HistoryExtra", "historyhit.com": "History Hit",
+         "jstor.org": "JSTOR Daily", "heritagedaily.com": "Heritage Daily", "scroll.in": "Scroll", "goodgoodgood.co": "Good Good Good",
+         "bbc.co.uk": "BBC", "bbc.com": "BBC", "npr.org": "NPR", "aljazeera.com": "Al Jazeera", "theguardian.com": "The Guardian",
          "dw.com": "DW", "cbc.ca": "CBC", "skynews.com": "Sky News", "euronews.com": "Euronews", "politico.eu": "Politico Europe",
          "notesfrompoland.com": "Notes from Poland", "thehindu.com": "The Hindu", "feedburner.com": "NDTV", "ndtv.com": "NDTV",
          "hindustantimes.com": "Hindustan Times", "sciencedaily.com": "ScienceDaily", "arstechnica.com": "Ars Technica",
@@ -213,7 +221,7 @@ def mostly_latin(t):
     return not letters or sum(ch.isascii() for ch in letters) / len(letters) > 0.8
 
 
-GLOOM = re.compile(r"\b(kill(s|ed|ing)?|dead|deaths?|died|dies|murder\w*|war|attack\w*|shooting|bomb\w*|blast|crash\w*|disaster|tragedy|abuse|assault|rape|terror\w*|hate|racis\w*|crisis|scandal|lawsuit|sued|fraud|layoffs?|recession|threat\w*|warns?|fears?|feared|dying|victims?|injured|arrest\w*)\b", re.I)
+GLOOM = re.compile(r"\b(kill(s|ed|ing)?|dead|deaths?|died|dies|murder\w*|war|attack\w*|shooting|bomb\w*|blast|crash\w*|disaster|tragedy|abuse|assault|rape|terror\w*|hate|racis\w*|crisis|scandal|lawsuit|sued|fraud|layoffs?|recession|threat\w*|warns?|fears?|feared|dying|victims?|injured|arrest\w*|unsafe|pesticides?|toxic|contaminat\w*|recall\w*|banned|fined|probe|fails?|failed)\b", re.I)
 
 
 def keep_discover(it):
