@@ -42,6 +42,12 @@
   summary { cursor:pointer; color:var(--accent); font-size:14px; padding:4px 0; }
   details p { margin:8px 0; }
   details a { color:var(--accent); font-size:14px; }
+  .actions { display:flex; gap:8px; margin-top:10px; }
+  .actions button { font-size:13px; padding:6px 12px; }
+  #sheet { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:5; display:none; }
+  #sheet .panel { position:absolute; left:0; right:0; bottom:0; max-height:85vh; overflow:auto; background:var(--card); border-radius:18px 18px 0 0; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); max-width:760px; margin:0 auto; }
+  #sheet .panel h2 { font-size:16px; margin:0 32px 4px 0; }
+  #sheet .close { position:absolute; top:12px; right:12px; }
   #settings { display:none; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
   textarea { width:100%; min-height:90px; font:inherit; font-size:15px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
   .note { color:var(--muted); font-size:13px; }
@@ -62,10 +68,18 @@
     <button id="save">Save</button>
   </section>
   <ol id="list"></ol>
-  <p class="note">Only the stories most outlets are covering. Opinion, analysis, live blogs and fluff are removed, and there are no comments anywhere. Updates every hour.</p>
+  <p class="note">Only the stories most outlets are covering. Opinion, analysis, live blogs and fluff are removed, and there are no public comment sections, only your friends'. Updates every hour.</p>
 </main>
+<div id="sheet"><div class="panel">
+  <button class="close" id="closeSheet">✕</button>
+  <h2 id="sheetTitle"></h2>
+  <div class="note">Comments show up once they are approved.</div>
+  <div id="cusdis_thread" data-host="https://cusdis.com"></div>
+</div></div>
 <script>
 const DATA = /*DATA*/null;
+const CUSDIS_APP_ID = "/*CUSDIS_APP_ID*/";
+const commentsOn = /^[0-9a-f-]{20,}$/i.test(CUSDIS_APP_ID);
 const TOP = "Top stories";
 const $ = id => document.getElementById(id);
 let mute = []; try { mute = JSON.parse(localStorage.getItem("on_mute")) || []; } catch {}
@@ -113,12 +127,42 @@ function render() {
     if (!(s.more || []).length) d.append(el("p", { className: "note", textContent: "No preview from this site." }));
     d.append(el("a", { href: s.more_link || s.link, target: "_blank", rel: "noopener noreferrer", textContent: "Read the full article →" }));
     body.append(d);
+    const acts = el("div", { className: "actions" });
+    const share = el("button", { textContent: "Share" });
+    share.onclick = () => shareStory(s);
+    acts.append(share);
+    if (commentsOn) { const c = el("button", { textContent: "Comments" }); c.onclick = () => openComments(s); acts.append(c); }
+    body.append(acts);
     li.append(body);
     $("list").append(li);
   });
   $("status").textContent = `${stories.length} stories · updated ${ago(DATA.built) || "just now"}`;
 }
 
+async function shareStory(s) {
+  const text = s.title + (s.summary ? "\n\n" + s.summary.slice(0, 200) : "");
+  if (navigator.share) { try { await navigator.share({ title: s.title, text, url: s.link }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  open("https://wa.me/?text=" + encodeURIComponent(s.title + "\n" + s.link), "_blank", "noopener");
+}
+let cusdisLoaded = false;
+function openComments(s) {
+  const t = $("cusdis_thread");
+  t.innerHTML = "";
+  t.setAttribute("data-app-id", CUSDIS_APP_ID);
+  t.setAttribute("data-page-id", s.link.slice(0, 250));
+  t.setAttribute("data-page-url", s.link);
+  t.setAttribute("data-page-title", s.title);
+  t.setAttribute("data-theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  $("sheetTitle").textContent = s.title;
+  $("sheet").style.display = "block";
+  if (!cusdisLoaded) {
+    cusdisLoaded = true;
+    const sc = document.createElement("script"); sc.src = "https://cusdis.com/js/cusdis.es.js"; sc.async = true; sc.defer = true;
+    document.body.append(sc);
+  } else if (window.CUSDIS) { window.CUSDIS.initial(); }
+}
+$("closeSheet").onclick = () => { $("sheet").style.display = "none"; };
+$("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").style.display = "none"; };
 $("reload").onclick = () => location.reload();
 $("gear").onclick = () => { const s = $("settings"); s.style.display = s.style.display === "block" ? "none" : "block"; $("mute").value = mute.join("\n"); };
 $("save").onclick = () => {

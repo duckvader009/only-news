@@ -339,6 +339,9 @@ def build(fetch_previews=True):
                     s["image"] = im
     data = {"built": int(NOW), "topics": topics, "stories": chosen, "failed": failed}
     tpl = (ROOT / "template.html").read_text(encoding="utf-8")
+    app_id_file = ROOT / "cusdis-app-id.txt"
+    app_id = app_id_file.read_text(encoding="utf-8").strip() if app_id_file.exists() else ""
+    tpl = tpl.replace("/*CUSDIS_APP_ID*/", re.sub(r"[^0-9A-Za-z-]", "", app_id))
     out = tpl.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     site = ROOT / "site"
     site.mkdir(exist_ok=True)
