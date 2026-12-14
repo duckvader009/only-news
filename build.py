@@ -271,6 +271,8 @@ def build(fetch_previews=True):
     print(f"{len(all_items)} items from {len(feeds) - len(failed)}/{len(feeds)} feeds -> {len(stories)} stories, {len(chosen)} shown")
     for f in failed:
         print("  failed:", f)
+    for s in stories[:15]:
+        print(f"  {s['score']:6.2f}  {len(s['sources'])} outlets  {s['title']}")
 
 
 if __name__ == "__main__":

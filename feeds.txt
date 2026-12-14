@@ -5,7 +5,6 @@ World | https://feeds.npr.org/1004/rss.xml
 World | https://www.aljazeera.com/xml/rss/all.xml
 World | https://www.theguardian.com/world/rss
 World | https://rss.dw.com/xml/rss-en-world
-World | https://www.france24.com/en/rss
 World | https://www.cbc.ca/webfeed/rss/rss-world
 World | https://feeds.skynews.com/feeds/rss/world.xml
 Europe | https://www.euronews.com/rss?level=theme&name=news
@@ -19,12 +18,10 @@ Poland | https://news.google.com/rss/search?q=Poland+when:1d&hl=en-US&gl=US&ceid
 India | https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en
 India | https://feeds.bbci.co.uk/news/world/asia/india/rss.xml
 India | https://www.thehindu.com/news/national/feeder/default.rss
-India | https://indianexpress.com/section/india/feed/
 India | https://feeds.feedburner.com/ndtvnews-top-stories
 India | https://www.theguardian.com/world/india/rss
 Mumbai | https://www.hindustantimes.com/feeds/rss/cities/mumbai-news/rssfeed.xml
 Mumbai | https://www.thehindu.com/news/cities/mumbai/feeder/default.rss
-Mumbai | https://indianexpress.com/section/cities/mumbai/feed/
 Mumbai | https://news.google.com/rss/search?q=Mumbai+when:1d&hl=en-IN&gl=IN&ceid=IN:en
 Science | https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-US&gl=US&ceid=US:en
 Science | https://feeds.bbci.co.uk/news/science_and_environment/rss.xml
@@ -35,5 +32,4 @@ Technology | https://feeds.arstechnica.com/arstechnica/index
 Technology | https://feeds.bbci.co.uk/news/technology/rss.xml
 Technology | https://www.theverge.com/rss/index.xml
 US | https://feeds.npr.org/1001/rss.xml
-US | https://www.pbs.org/newshour/feeds/rss/headlines
 US | https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml
