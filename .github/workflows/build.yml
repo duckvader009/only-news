@@ -1,7 +1,7 @@
 name: Build Only News
 on:
   schedule:
-    - cron: "7 * * * *"   # every hour
+    - cron: "23 * * * *"   # every hour (GitHub may start these a few minutes late)
   workflow_dispatch:
   push:
     branches: [main]
