@@ -183,7 +183,7 @@ def rank_stories(items):
     for c in clusters:
         for m in merged:
             inter = len(c["tokens"] & m["tokens"])
-            if inter >= 3 and inter / min(len(c["tokens"]), len(m["tokens"])) >= 0.5:
+            if inter >= 3 and inter / min(len(c["tokens"]), len(m["tokens"])) >= 0.4:
                 m["items"] += c["items"]
                 break
         else:
