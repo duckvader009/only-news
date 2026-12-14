@@ -224,6 +224,35 @@ def tokens(title):
     return out
 
 
+# Place tabs only show stories that mention the place, not everything an outlet from there publishes.
+PLACE_WORDS = {
+    "India": r"india|indian|indians|delhi|mumbai|bengaluru|bangalore|chennai|kolkata|hyderabad|pune|ahmedabad|jaipur|lucknow|kerala|tamil nadu|karnataka|maharashtra|gujarat|punjab|bihar|bengal|odisha|assam|telangana|andhra|rajasthan|uttar pradesh|madhya pradesh|jharkhand|chhattisgarh|uttarakhand|himachal|haryana|goa|kashmir|manipur|ladakh|modi|bjp|rahul gandhi|lok sabha|rajya sabha|isro|bcci|rupee|sensex|nifty|indigo|air india|adani|ambani|tata|infosys|asansol",
+    "Mumbai": r"mumbai|bombay|thane|navi mumbai|bmc|bandra|andheri|dharavi|colaba|worli|juhu|powai|borivali|dadar|kurla|ghatkopar|mmrda|maharashtra|fadnavis|shinde|thackeray|shiv sena|pawar",
+    "Poland": r"poland|polish|poles|warsaw|krak[oó]w|gda[nń]sk|wroc[lł]aw|pozna[nń]|[lł][oó]d[zź]|szczecin|lublin|katowice|tusk|nawrocki|duda|sejm|z[lł]oty|polska",
+    "Europe": r"europe|european|eu|brussels|von der leyen|eurozone|ecb|schengen|germany|german|berlin|france|french|paris|macron|italy|italian|rome|spain|spanish|madrid|uk|britain|british|london|starmer|ukraine|ukrainian|kyiv|zelensky|russia|russian|moscow|putin|poland|polish|warsaw|netherlands|dutch|belgium|austria|switzerland|swiss|sweden|norway|denmark|finland|iceland|ireland|portugal|greece|greek|turkey|turkish|hungary|orb[aá]n|czech|slovakia|romania|bulgaria|serbia|serbian|croatia|bosnia|kosovo|albania|moldova|belarus|lithuania|latvia|estonia|baltic|nato",
+    "US": r"america|american|americans|washington|trump|biden|vance|white house|congress|senate|pentagon|supreme court|new york|california|texas|florida|chicago|los angeles|miami|fed|federal reserve|wall street",
+}
+PLACE_RE = {k: re.compile(r"\b(" + v + r")\b", re.I) for k, v in PLACE_WORDS.items()}
+US_CASE = re.compile(r"\b(US|U\.S\.|USA)\b")
+
+
+def story_topics(its):
+    text = " ".join(i["title"] + " " + (i.get("summary") or "")[:300] for i in its)
+    feed_topics = list(dict.fromkeys(i["topic"] for i in its))
+    topics = []
+    for t in feed_topics:
+        if t in PLACE_RE:
+            if PLACE_RE[t].search(text) or (t == "US" and US_CASE.search(text)):
+                topics.append(t)
+        else:
+            topics.append(t)
+    # A story about a place can show in that place's tab even if it came from another feed.
+    for t, rx in PLACE_RE.items():
+        if t not in topics and t != "Europe" and (rx.search(text) or (t == "US" and US_CASE.search(text))):
+            topics.append(t)
+    return topics or ["World"]
+
+
 def rank_stories(items):
     # Each group keeps the words of its first headline ("seed") so groups can't snowball.
     clusters = []
@@ -264,7 +293,7 @@ def rank_stories(items):
         if len(sources) < 2 and best_rank >= 5:
             continue
         lead = sorted(its, key=lambda i: (not i["summary"], i["rank"]))[0]
-        out.append({"score": round(score, 2), "sources": sources, "topics": list(dict.fromkeys(i["topic"] for i in its)),
+        out.append({"score": round(score, 2), "sources": sources, "topics": story_topics(its),
                     "date": newest, "title": lead["title"], "link": lead["link"], "source": lead["source"],
                     "summary": lead["summary"],
                     "image": lead.get("image") or next((i["image"] for i in its if i.get("image")), ""),
