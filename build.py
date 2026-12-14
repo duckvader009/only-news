@@ -256,7 +256,34 @@ def story_topics(its):
     for t, rx in PLACE_RE.items():
         if t not in topics and t != "Europe" and (rx.search(text) or (t == "US" and US_CASE.search(text))):
             topics.append(t)
-    return topics or ["World"]
+    topics = topics or ["World"]
+    # Each story lives in exactly one tab: the most specific one.
+    for t in ("Mumbai", "Poland", "India", "US", "Europe", "Science", "Technology", "World"):
+        if t in topics:
+            return [t]
+    return topics[:1]
+
+
+INTERNATIONAL = {"BBC", "NPR", "Al Jazeera", "The Guardian", "DW", "CBC", "Sky News", "Euronews", "Reuters", "Associated Press", "AP News",
+                 "France 24", "The New York Times", "The Washington Post", "Bloomberg", "Financial Times", "The Economist", "CNN", "Politico Europe"}
+BIG = re.compile(r"\b(kill(s|ed|ing)?|dead|deaths?|died|dies|earthquake|quake|tsunami|flood(s|ing)?|cyclone|hurricane|wildfire|war|invasion|ceasefire|missile|drone strike|airstrike|attack(s|ed)?|bomb(ing)?|blast|explosion|shooting|coup|protests?|election|elected|votes?|referendum|parliament|government|president|prime minister|minister|cabinet|resigns?|impeach|supreme court|court rules|ruling|verdict|sanctions?|tariffs?|trade deal|treaty|summit|g20|nato|un security council|inflation|recession|interest rates?|central bank|gdp|budget|stock market|crash|outage|hack(ed)?|cyberattack|record|breakthrough|discovery|launch(es|ed)?|first ever|historic|ban(s|ned)?|law|bill passed|strike|evacuat\w+|emergency|pandemic|outbreak)\b", re.I)
+MINOR = re.compile(r"\b(special trains?|extra trains?|train services|timetable|schedule|block|diversion|water cut|power cut|road closure|traffic|to be held|will be held|inaugurat\w+|foundation stone|felicitat\w+|wins? over|beat|beats|thrashes?|innings|wickets?|trophy|ipl|ranji|vijay hazare|isl|fc\b|league match|playoffs?|scorecard|showroom|experience centre|launches? (new )?(phone|smartphone|car|suv|variant)|price cut|offers?|sale|celebrates?|anniversary celebration|festival|fair|exhibition opens|awards? ceremony|webinar|workshop|seminar|admissions?|recruitment|vacancies|notification|circular|guidelines issued)\b", re.I)
+
+
+def importance(its):
+    text = " ".join(i["title"] for i in its)
+    lead_title = its[0]["title"]
+    srcs = list(dict.fromkeys(i["source"] for i in its))
+    # Outlets reached through Google News count for less than our hand-picked feeds.
+    direct = {i["source"] for i in its if not i.get("via_google")}
+    weighted = len(direct) + 0.5 * len(set(srcs) - direct)
+    intl = len([x for x in srcs if x in INTERNATIONAL])
+    score = weighted * 2.5 + min(intl, 4) * 1.5
+    if BIG.search(text):
+        score += 3
+    if MINOR.search(lead_title) and not BIG.search(lead_title):
+        score -= 6
+    return score
 
 
 def rank_stories(items):
@@ -295,8 +322,8 @@ def rank_stories(items):
         best_rank = min(i["rank"] for i in its)
         newest = max(i["date"] or 0 for i in its)
         age_h = (NOW - newest) / 3600 if newest else 24
-        score = len(sources) * 3 + max(0, 4 - best_rank) + (1 if any(i["rank"] < 10 for i in its) else 0) - age_h / 12
-        if len(sources) < 2 and best_rank >= 5:
+        score = importance(its) + max(0, 4 - best_rank) * 0.75 + (1 if any(i["rank"] < 10 for i in its) else 0) - age_h / 10
+        if (len(sources) < 2 and best_rank >= 5) or score < 2:
             continue
         lead = sorted(its, key=lambda i: (not i["summary"], i["rank"]))[0]
         out.append({"score": round(score, 2), "sources": sources, "topics": story_topics(its),
@@ -366,6 +393,7 @@ def get_feed(f):
         items = parse_feed(fetch(url))
         for n, it in enumerate(items):
             it["topic"], it["rank"], it["discover"] = topic, n, discover
+            it["via_google"] = "news.google.com" in url
             if "news.google.com" not in url:
                 it["source"] = nice_source(it.get("feed_source", it["source"]), url)
         return items, None
