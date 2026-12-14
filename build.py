@@ -423,6 +423,9 @@ def build(fetch_previews=True):
     app_id_file = ROOT / "cusdis-app-id.txt"
     app_id = app_id_file.read_text(encoding="utf-8").strip() if app_id_file.exists() else ""
     tpl = tpl.replace("/*CUSDIS_APP_ID*/", re.sub(r"[^0-9A-Za-z-]", "", app_id))
+    gc_file = ROOT / "giscus-category-id.txt"
+    gc = gc_file.read_text(encoding="utf-8").strip() if gc_file.exists() else ""
+    tpl = tpl.replace("/*GISCUS_CATEGORY_ID*/", re.sub(r"[^0-9A-Za-z_-]", "", gc))
     dq_file = ROOT / "disqus-shortname.txt"
     dq = dq_file.read_text(encoding="utf-8").strip() if dq_file.exists() else ""
     tpl = tpl.replace("/*DISQUS_SHORTNAME*/", re.sub(r"[^0-9A-Za-z-]", "", dq))

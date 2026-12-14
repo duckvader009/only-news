@@ -77,13 +77,16 @@
   <div class="note" id="sheetNote">Be kind. Comments are for friends.</div>
   <div id="cusdis_thread" data-host="https://cusdis.com"></div>
   <div id="disqus_thread"></div>
+  <div id="giscus_box"></div>
 </div></div>
 <script>
 const DATA = /*DATA*/null;
 const CUSDIS_APP_ID = "/*CUSDIS_APP_ID*/";
 const DISQUS_SHORTNAME = "/*DISQUS_SHORTNAME*/";
+const GISCUS_CATEGORY_ID = "/*GISCUS_CATEGORY_ID*/";
+const useGiscus = /^DIC_/.test(GISCUS_CATEGORY_ID);
 const useDisqus = /^[a-z0-9-]{2,}$/i.test(DISQUS_SHORTNAME) && !DISQUS_SHORTNAME.includes("*");
-const commentsOn = useDisqus || /^[0-9a-f-]{20,}$/i.test(CUSDIS_APP_ID);
+const commentsOn = useGiscus || useDisqus || /^[0-9a-f-]{20,}$/i.test(CUSDIS_APP_ID);
 const TOP = "Top stories";
 const $ = id => document.getElementById(id);
 let mute = []; try { mute = JSON.parse(localStorage.getItem("on_mute")) || []; } catch {}
@@ -162,7 +165,21 @@ function openDisqus(s) {
     sc.setAttribute("data-timestamp", +new Date()); document.body.append(sc);
   } else if (window.DISQUS) { window.DISQUS.reset({ reload: true, config: cfg }); }
 }
+function openGiscus(s) {
+  $("sheetTitle").textContent = s.title;
+  $("sheetNote").textContent = "Comment with your GitHub account. Be kind, it's just friends here.";
+  $("sheet").style.display = "block";
+  const box = $("giscus_box"); box.innerHTML = "";
+  const sc = document.createElement("script");
+  const attrs = { src: "https://giscus.app/client.js", "data-repo": "duckvader009/only-news", "data-repo-id": "R_kgDOWS1ung",
+    "data-category-id": GISCUS_CATEGORY_ID, "data-mapping": "specific", "data-term": s.link.slice(0, 200), "data-strict": "1",
+    "data-reactions-enabled": "1", "data-emit-metadata": "0", "data-input-position": "top", "data-lang": "en", "data-loading": "lazy",
+    "data-theme": matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", crossorigin: "anonymous" };
+  for (const [k, v] of Object.entries(attrs)) sc.setAttribute(k, v);
+  sc.async = true; box.append(sc);
+}
 function openComments(s) {
+  if (useGiscus) return openGiscus(s);
   if (useDisqus) return openDisqus(s);
   const t = $("cusdis_thread");
   t.innerHTML = "";
