@@ -100,6 +100,31 @@ def nice_source(name, url):
     return name
 
 
+def feed_image(el, desc_html=""):
+    """Best image URL an RSS item or Atom entry offers, with its width if known."""
+    best, best_w = "", -1
+    for c in el.iter():
+        name = local(c.tag)
+        url = c.get("url") or c.get("href") or ""
+        if not url or not url.startswith("http"):
+            continue
+        typ = (c.get("type") or "") + " " + (c.get("medium") or "")
+        if name == "thumbnail" or (name in ("content", "enclosure", "link") and ("image" in typ or re.search(r"\.(jpe?g|png|webp)(\?|$)", url, re.I))):
+            if name == "link" and c.get("rel") != "enclosure":
+                continue
+            try:
+                w = int(c.get("width") or 0)
+            except ValueError:
+                w = 0
+            if w > best_w:
+                best, best_w = url, w
+    if not best and desc_html:
+        m = re.search(r'<img[^>]+src="(https?://[^"]+)"', desc_html)
+        if m:
+            best, best_w = html.unescape(m.group(1)), 0
+    return best, best_w
+
+
 def parse_feed(xml_text):
     root = ET.fromstring(xml_text.lstrip("﻿").encode("utf-8"))
     items = []
@@ -117,6 +142,8 @@ def parse_feed(xml_text):
                     title = title[: -len(" - " + src)]
             items.append({"title": title, "link": text(child(i, "link")),
                           "summary": make_summary(text(child(i, "description")), title),
+                          "image": feed_image(i, text(child(i, "description")) + text(child(i, "encoded")))[0],
+                          "image_w": feed_image(i)[1],
                           "date": to_unix(text(child(i, "pubDate")) or text(child(i, "date"))),
                           "category": " ".join(text(c) for c in children(i, "category")), "source": src})
     elif local(root.tag) == "feed":
@@ -128,7 +155,8 @@ def parse_feed(xml_text):
                     link = l.get("href"); break
             title = html.unescape(text(child(e, "title")))
             desc = text(child(e, "summary")) or text(child(e, "content"))
-            items.append({"title": title, "link": link, "summary": make_summary(desc, title),
+            img, img_w = feed_image(e, desc)
+            items.append({"title": title, "link": link, "summary": make_summary(desc, title), "image": img, "image_w": img_w,
                           "date": to_unix(text(child(e, "published")) or text(child(e, "updated"))),
                           "category": "", "source": source})
     else:
@@ -202,7 +230,10 @@ def rank_stories(items):
         lead = sorted(its, key=lambda i: (not i["summary"], i["rank"]))[0]
         out.append({"score": round(score, 2), "sources": sources, "topics": list(dict.fromkeys(i["topic"] for i in its)),
                     "date": newest, "title": lead["title"], "link": lead["link"], "source": lead["source"],
-                    "summary": lead["summary"], "alt": [i["link"] for i in its if i is not lead and "news.google.com" not in i["link"]][:3]})
+                    "summary": lead["summary"],
+                    "image": lead.get("image") or next((i["image"] for i in its if i.get("image")), ""),
+                    "image_w": lead.get("image_w", 0) if lead.get("image") else max([i.get("image_w", 0) for i in its if i.get("image")] or [0]),
+                    "alt": [i["link"] for i in its if i is not lead and "news.google.com" not in i["link"]][:3]})
     out.sort(key=lambda c: -c["score"])
     return out
 
@@ -210,13 +241,24 @@ def rank_stories(items):
 SKIP_P = re.compile(r"cookie|subscribe|sign up|newsletter|all rights reserved|javascript|advertis|follow us|download the app", re.I)
 
 
+def og_image(page):
+    for pat in (r'<meta[^>]+(?:property|name)="og:image(?::url)?"[^>]+content="([^"]+)"',
+                r'<meta[^>]+content="([^"]+)"[^>]+(?:property|name)="og:image(?::url)?"',
+                r'<meta[^>]+name="twitter:image"[^>]+content="([^"]+)"'):
+        m = re.search(pat, page)
+        if m and m.group(1).startswith("http"):
+            return html.unescape(m.group(1))
+    return ""
+
+
 def article_preview(url):
+    """(paragraphs, og:image) for an article page."""
     if "news.google.com" in url:
-        return []
+        return [], ""
     try:
         page = fetch(url, timeout=15)
     except Exception:
-        return []
+        return [], ""
     scope = page
     m = re.search(r"(?is)<article[^>]*>(.*?)</article>", page)
     if m and len(m.group(1)) > 500:
@@ -233,7 +275,7 @@ def article_preview(url):
         og = re.search(r'<meta[^>]+(?:property|name)="(?:og:description|description)"[^>]+content="([^"]+)"', page)
         if og:
             paras.append(html.unescape(og.group(1)))
-    return paras
+    return paras, og_image(page)
 
 
 def load_feeds():
@@ -282,14 +324,19 @@ def build(fetch_previews=True):
     chosen = list({id(s): s for s in chosen}.values())
     if fetch_previews:
         def prev(s):
+            img = ""
             for u in [s["link"]] + s["alt"]:
-                p = article_preview(u)
+                p, im = article_preview(u)
+                img = img or im
                 if p:
-                    return p, u
-            return [], s["link"]
+                    return p, u, img
+            return [], s["link"], img
         with ThreadPoolExecutor(8) as ex:
-            for s, (p, u) in zip(chosen, ex.map(prev, chosen)):
+            for s, (p, u, im) in zip(chosen, ex.map(prev, chosen)):
                 s["more"], s["more_link"] = p, u
+                # Article's own share image is usually sharper than a feed thumbnail.
+                if im and (not s["image"] or s["image_w"] < 600):
+                    s["image"] = im
     data = {"built": int(NOW), "topics": topics, "stories": chosen, "failed": failed}
     tpl = (ROOT / "template.html").read_text(encoding="utf-8")
     out = tpl.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
