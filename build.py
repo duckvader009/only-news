@@ -84,6 +84,22 @@ def text(el):
     return ("".join(el.itertext()) if el is not None else "").strip()
 
 
+NAMES = {"bbc.co.uk": "BBC", "bbc.com": "BBC", "npr.org": "NPR", "aljazeera.com": "Al Jazeera", "theguardian.com": "The Guardian",
+         "dw.com": "DW", "cbc.ca": "CBC", "skynews.com": "Sky News", "euronews.com": "Euronews", "politico.eu": "Politico Europe",
+         "notesfrompoland.com": "Notes from Poland", "thehindu.com": "The Hindu", "feedburner.com": "NDTV", "ndtv.com": "NDTV",
+         "hindustantimes.com": "Hindustan Times", "sciencedaily.com": "ScienceDaily", "arstechnica.com": "Ars Technica",
+         "theverge.com": "The Verge", "phys.org": "Phys.org"}
+
+
+def nice_source(name, url):
+    host = (urlparse(url).hostname or "").lower()
+    for dom, nice in NAMES.items():
+        if host == dom or host.endswith("." + dom):
+            return nice
+    name = re.split(r"\s+(?:[|:–-]{1,2})\s+", name)[0].strip() or host
+    return name
+
+
 def parse_feed(xml_text):
     root = ET.fromstring(xml_text.lstrip("﻿").encode("utf-8"))
     items = []
@@ -145,6 +161,7 @@ def tokens(title):
 
 
 def rank_stories(items):
+    # Each group keeps the words of its first headline ("seed") so groups can't snowball.
     clusters = []
     for it in items:
         tk = tokens(it["title"])
@@ -154,25 +171,24 @@ def rank_stories(items):
         for c in clusters:
             inter = len(tk & c["tokens"])
             sim = inter / min(len(tk), len(c["tokens"]))
-            if inter >= 2 and sim >= 0.45 and sim > best_sim:
+            if inter >= 2 and sim >= 0.5 and sim > best_sim:
                 best, best_sim = c, sim
         if best:
-            best["items"].append(it); best["tokens"] |= tk
+            best["items"].append(it)
         else:
             clusters.append({"tokens": set(tk), "items": [it]})
-    # Second pass: merge groups that turned out to be the same story.
-    merged = True
-    while merged:
-        merged = False
-        for a in range(len(clusters)):
-            for b in range(a + 1, len(clusters)):
-                ta, tb = clusters[a]["tokens"], clusters[b]["tokens"]
-                inter = len(ta & tb)
-                if inter >= 3 and inter / min(len(ta), len(tb)) >= 0.3:
-                    clusters[a]["items"] += clusters[b]["items"]; clusters[a]["tokens"] |= tb
-                    del clusters[b]; merged = True; break
-            if merged:
+    # Second pass: merge groups whose seeds describe the same story.
+    clusters.sort(key=lambda c: -len(c["items"]))
+    merged = []
+    for c in clusters:
+        for m in merged:
+            inter = len(c["tokens"] & m["tokens"])
+            if inter >= 3 and inter / min(len(c["tokens"]), len(m["tokens"])) >= 0.5:
+                m["items"] += c["items"]
                 break
+        else:
+            merged.append(c)
+    clusters = merged
     out = []
     for c in clusters:
         its = c["items"]
@@ -237,6 +253,8 @@ def get_feed(f):
         items = parse_feed(fetch(url))
         for n, it in enumerate(items):
             it["topic"], it["rank"] = topic, n
+            if "news.google.com" not in url:
+                it["source"] = nice_source(it["source"], url)
         return items, None
     except Exception as e:
         return [], f"{urlparse(url).hostname}: {e}"
