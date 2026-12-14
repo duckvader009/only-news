@@ -221,7 +221,7 @@ def mostly_latin(t):
     return not letters or sum(ch.isascii() for ch in letters) / len(letters) > 0.8
 
 
-GLOOM = re.compile(r"\b(kill(s|ed|ing)?|dead|deaths?|died|dies|murder\w*|war|attack\w*|shooting|bomb\w*|blast|crash\w*|disaster|tragedy|abuse|assault|rape|terror\w*|hate|racis\w*|crisis|scandal|lawsuit|sued|fraud|layoffs?|recession|threat\w*|warns?|fears?|feared|dying|victims?|injured|arrest\w*|unsafe|pesticides?|toxic|contaminat\w*|recall\w*|banned|fined|probe|fails?|failed)\b", re.I)
+GLOOM = re.compile(r"\b(kill(s|ed|ing)?|dead|deaths?|died|dies|murder\w*|war|attack\w*|shooting|bomb\w*|blast|crash\w*|disaster|tragedy|abuse|assault|rape|terror\w*|hate|racis\w*|crisis|scandal|lawsuit|sued|fraud|layoffs?|recession|threat\w*|warns?|fears?|feared|dying|victims?|injured|arrest\w*|unsafe|pesticides?|toxic|contaminat\w*|recall\w*|banned|fined|probe|fails?|failed|suspend\w*|sacked|controvers\w*|row|outrage|slams?|accus\w*)\b", re.I)
 
 
 def keep_discover(it):
