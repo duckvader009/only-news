@@ -74,13 +74,16 @@
 <div id="sheet"><div class="panel">
   <button class="close" id="closeSheet">✕</button>
   <h2 id="sheetTitle"></h2>
-  <div class="note">Comments show up once they are approved.</div>
+  <div class="note" id="sheetNote">Be kind. Comments are for friends.</div>
   <div id="cusdis_thread" data-host="https://cusdis.com"></div>
+  <div id="disqus_thread"></div>
 </div></div>
 <script>
 const DATA = /*DATA*/null;
 const CUSDIS_APP_ID = "/*CUSDIS_APP_ID*/";
-const commentsOn = /^[0-9a-f-]{20,}$/i.test(CUSDIS_APP_ID);
+const DISQUS_SHORTNAME = "/*DISQUS_SHORTNAME*/";
+const useDisqus = /^[a-z0-9-]{2,}$/i.test(DISQUS_SHORTNAME) && !DISQUS_SHORTNAME.includes("*");
+const commentsOn = useDisqus || /^[0-9a-f-]{20,}$/i.test(CUSDIS_APP_ID);
 const TOP = "Top stories";
 const $ = id => document.getElementById(id);
 let mute = []; try { mute = JSON.parse(localStorage.getItem("on_mute")) || []; } catch {}
@@ -147,7 +150,20 @@ async function shareStory(s) {
   open("https://wa.me/?text=" + encodeURIComponent(s.title + "\n" + s.link), "_blank", "noopener");
 }
 let cusdisLoaded = false;
+let disqusLoaded = false;
+function openDisqus(s) {
+  const cfg = function () { this.page.url = s.link; this.page.identifier = s.link.slice(0, 200); this.page.title = s.title; };
+  $("sheetTitle").textContent = s.title;
+  $("sheet").style.display = "block";
+  if (!disqusLoaded) {
+    disqusLoaded = true;
+    window.disqus_config = cfg;
+    const sc = document.createElement("script"); sc.src = `https://${DISQUS_SHORTNAME}.disqus.com/embed.js`;
+    sc.setAttribute("data-timestamp", +new Date()); document.body.append(sc);
+  } else if (window.DISQUS) { window.DISQUS.reset({ reload: true, config: cfg }); }
+}
 function openComments(s) {
+  if (useDisqus) return openDisqus(s);
   const t = $("cusdis_thread");
   t.innerHTML = "";
   t.setAttribute("data-app-id", CUSDIS_APP_ID);

@@ -423,6 +423,9 @@ def build(fetch_previews=True):
     app_id_file = ROOT / "cusdis-app-id.txt"
     app_id = app_id_file.read_text(encoding="utf-8").strip() if app_id_file.exists() else ""
     tpl = tpl.replace("/*CUSDIS_APP_ID*/", re.sub(r"[^0-9A-Za-z-]", "", app_id))
+    dq_file = ROOT / "disqus-shortname.txt"
+    dq = dq_file.read_text(encoding="utf-8").strip() if dq_file.exists() else ""
+    tpl = tpl.replace("/*DISQUS_SHORTNAME*/", re.sub(r"[^0-9A-Za-z-]", "", dq))
     out = tpl.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     site = ROOT / "site"
     site.mkdir(exist_ok=True)
