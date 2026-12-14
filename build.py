@@ -1,0 +1,277 @@
+"""Only News builder: fetches news feeds, drops opinion and fluff, groups the same story
+across outlets, ranks by how widely it's covered, adds short previews, and writes site/index.html.
+Standard library only, so it runs anywhere with Python 3.9+."""
+import html, json, re, sys, time, unicodedata
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from email.utils import parsedate_to_datetime
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).parent
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+NOW = time.time()
+
+OPINION = re.compile(r"\b(opinion|op-ed|oped|editorial|commentary|analysis|column|perspective|letters? to the editor|live updates|live blog|as it happened)\b", re.I)
+OPINION_URL = re.compile(r"/(opinion|opinions|commentisfree|editorials?|op-ed|columns?|columnists?|blogs?|live)/", re.I)
+FLUFF = re.compile(r"\b(horoscope|astrology|zodiac|quiz|crossword|wordle|sudoku|recipe|in pictures|photos?:|watch:|video:|podcast|newsletter|best deals|deals of the day|black friday deals|discount code|coupon|best .{1,30} to buy|buying guide|review:|gold (price|rate)|petrol price|weather (today|update)|traffic advisory|hostel|admission|exam (date|result)|results? (declared|out)|admit card|answer key|lottery|wishes|quotes|celebrity|bollywood|box office|ott release|bigg boss|kardashian|royal family|fashion|lifestyle)\b", re.I)
+STOP = set(("the a an and or but of to in on at for from by with as is are was were be been has have had it its this that these those "
+            "after before over under into about amid against says said say new news more than not no will would can could may might who what why how "
+            "when where which their they them he she his her you your we our up out off first last two three one year years day days week "
+            "report reports latest live update updates top amid also just now").split())
+
+
+def fetch(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, */*",
+                                               "Accept-Language": "en-US,en;q=0.9"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode(r.headers.get_content_charset() or "utf-8", errors="replace")
+
+
+def strip_html(s):
+    if not s:
+        return ""
+    s = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", s)
+    s = re.sub(r"(?s)<!--.*?-->", " ", s)
+    s = re.sub(r"<[^>]+>", " ", s)
+    return re.sub(r"\s+", " ", html.unescape(s)).strip()
+
+
+def make_summary(desc, title):
+    if desc and re.search(r"<a [^>]*href", desc) and "news.google.com" in desc:
+        return ""  # Google News descriptions are just link lists
+    t = strip_html(desc)
+    t = re.sub(r"\s*(Continue reading|Read more|The post .* appeared first on .*)\s*\.{0,3}$", "", t)
+    if len(t) < 40 or t == title:
+        return ""
+    if len(t) > 600:
+        t = re.sub(r"\s+\S*$", "", t[:600]) + "…"
+    return t
+
+
+def to_unix(s):
+    if not s:
+        return 0
+    s = s.strip()
+    try:
+        return int(parsedate_to_datetime(s).timestamp())
+    except Exception:
+        pass
+    try:
+        return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+    except Exception:
+        return 0
+
+
+def local(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+def child(el, name):
+    for c in el:
+        if local(c.tag) == name:
+            return c
+    return None
+
+
+def children(el, name):
+    return [c for c in el if local(c.tag) == name]
+
+
+def text(el):
+    return ("".join(el.itertext()) if el is not None else "").strip()
+
+
+def parse_feed(xml_text):
+    root = ET.fromstring(xml_text.lstrip("﻿").encode("utf-8"))
+    items = []
+    if local(root.tag) == "rss" or local(root.tag) == "RDF":
+        channel = child(root, "channel")
+        source = text(child(channel, "title")) if channel is not None else ""
+        entries = children(channel, "item") if channel is not None and children(channel, "item") else children(root, "item")
+        for i in entries:
+            title = html.unescape(text(child(i, "title")))
+            src = source
+            s = child(i, "source")
+            if s is not None and text(s):
+                src = text(s)
+                if title.endswith(" - " + src):
+                    title = title[: -len(" - " + src)]
+            items.append({"title": title, "link": text(child(i, "link")),
+                          "summary": make_summary(text(child(i, "description")), title),
+                          "date": to_unix(text(child(i, "pubDate")) or text(child(i, "date"))),
+                          "category": " ".join(text(c) for c in children(i, "category")), "source": src})
+    elif local(root.tag) == "feed":
+        source = text(child(root, "title"))
+        for e in children(root, "entry"):
+            link = ""
+            for l in children(e, "link"):
+                if l.get("href") and l.get("rel", "alternate") == "alternate":
+                    link = l.get("href"); break
+            title = html.unescape(text(child(e, "title")))
+            desc = text(child(e, "summary")) or text(child(e, "content"))
+            items.append({"title": title, "link": link, "summary": make_summary(desc, title),
+                          "date": to_unix(text(child(e, "published")) or text(child(e, "updated"))),
+                          "category": "", "source": source})
+    else:
+        raise ValueError("not an RSS or Atom feed")
+    return items[:40]
+
+
+def keep(it):
+    if not it["title"] or not it["link"]:
+        return False
+    if OPINION.search(it["title"]) or OPINION.search(it["category"]) or OPINION_URL.search(it["link"]):
+        return False
+    if FLUFF.search(it["title"]) or FLUFF.search(it["category"]):
+        return False
+    if it["date"] and NOW - it["date"] > 36 * 3600:
+        return False
+    return True
+
+
+def tokens(title):
+    t = unicodedata.normalize("NFKD", title.lower())
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    out = set()
+    for w in re.findall(r"[a-z0-9]+", t):
+        if len(w) > 2 and w not in STOP:
+            w = re.sub(r"ies$", "y", w)
+            w = re.sub(r"(?<!s)s$", "", w)
+            out.add(w)
+    return out
+
+
+def rank_stories(items):
+    clusters = []
+    for it in items:
+        tk = tokens(it["title"])
+        if len(tk) < 2:
+            continue
+        best, best_sim = None, 0
+        for c in clusters:
+            inter = len(tk & c["tokens"])
+            sim = inter / min(len(tk), len(c["tokens"]))
+            if inter >= 2 and sim >= 0.45 and sim > best_sim:
+                best, best_sim = c, sim
+        if best:
+            best["items"].append(it); best["tokens"] |= tk
+        else:
+            clusters.append({"tokens": set(tk), "items": [it]})
+    out = []
+    for c in clusters:
+        its = c["items"]
+        sources = list(dict.fromkeys(i["source"] for i in its))
+        best_rank = min(i["rank"] for i in its)
+        newest = max(i["date"] or 0 for i in its)
+        age_h = (NOW - newest) / 3600 if newest else 24
+        score = len(sources) * 3 + max(0, 4 - best_rank) + (1 if any(i["rank"] < 10 for i in its) else 0) - age_h / 12
+        if len(sources) < 2 and best_rank >= 5:
+            continue
+        lead = sorted(its, key=lambda i: (not i["summary"], i["rank"]))[0]
+        out.append({"score": round(score, 2), "sources": sources, "topics": list(dict.fromkeys(i["topic"] for i in its)),
+                    "date": newest, "title": lead["title"], "link": lead["link"], "source": lead["source"],
+                    "summary": lead["summary"], "alt": [i["link"] for i in its if i is not lead and "news.google.com" not in i["link"]][:3]})
+    out.sort(key=lambda c: -c["score"])
+    return out
+
+
+SKIP_P = re.compile(r"cookie|subscribe|sign up|newsletter|all rights reserved|javascript|advertis|follow us|download the app", re.I)
+
+
+def article_preview(url):
+    if "news.google.com" in url:
+        return []
+    try:
+        page = fetch(url, timeout=15)
+    except Exception:
+        return []
+    scope = page
+    m = re.search(r"(?is)<article[^>]*>(.*?)</article>", page)
+    if m and len(m.group(1)) > 500:
+        scope = m.group(1)
+    paras, total = [], 0
+    for pm in re.finditer(r"(?is)<p[^>]*>(.*?)</p>", scope):
+        t = strip_html(pm.group(1))
+        if len(t) < 70 or SKIP_P.search(t):
+            continue
+        paras.append(t); total += len(t)
+        if len(paras) >= 5 or total > 1600:
+            break
+    if not paras:
+        og = re.search(r'<meta[^>]+(?:property|name)="(?:og:description|description)"[^>]+content="([^"]+)"', page)
+        if og:
+            paras.append(html.unescape(og.group(1)))
+    return paras
+
+
+def load_feeds():
+    feeds = []
+    for line in (ROOT / "feeds.txt").read_text(encoding="utf-8").splitlines():
+        if line.strip().startswith("#") or "|" not in line:
+            continue
+        topic, url = [p.strip() for p in line.split("|", 1)]
+        if url.startswith("http"):
+            feeds.append((topic, url))
+    return feeds
+
+
+def get_feed(f):
+    topic, url = f
+    try:
+        items = parse_feed(fetch(url))
+        for n, it in enumerate(items):
+            it["topic"], it["rank"] = topic, n
+        return items, None
+    except Exception as e:
+        return [], f"{urlparse(url).hostname}: {e}"
+
+
+def build(fetch_previews=True):
+    feeds = load_feeds()
+    all_items, failed = [], []
+    with ThreadPoolExecutor(8) as ex:
+        for items, err in ex.map(get_feed, feeds):
+            all_items += items
+            if err:
+                failed.append(err)
+    kept = [i for i in all_items if keep(i)]
+    seen, uniq = set(), []
+    for i in kept:
+        if i["link"] in seen:
+            continue
+        seen.add(i["link"]); uniq.append(i)
+    stories = rank_stories(uniq)
+    topics = list(dict.fromkeys(t for t, _ in feeds))
+    chosen = stories[:40]
+    for t in topics:
+        chosen += [s for s in stories if t in s["topics"]][:30]
+    chosen = list({id(s): s for s in chosen}.values())
+    if fetch_previews:
+        def prev(s):
+            for u in [s["link"]] + s["alt"]:
+                p = article_preview(u)
+                if p:
+                    return p, u
+            return [], s["link"]
+        with ThreadPoolExecutor(8) as ex:
+            for s, (p, u) in zip(chosen, ex.map(prev, chosen)):
+                s["more"], s["more_link"] = p, u
+    data = {"built": int(NOW), "topics": topics, "stories": chosen, "failed": failed}
+    tpl = (ROOT / "template.html").read_text(encoding="utf-8")
+    out = tpl.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
+    site = ROOT / "site"
+    site.mkdir(exist_ok=True)
+    (site / "index.html").write_text(out, encoding="utf-8")
+    for extra in ("manifest.json", "icon.svg"):
+        if (ROOT / extra).exists():
+            (site / extra).write_text((ROOT / extra).read_text(encoding="utf-8"), encoding="utf-8")
+    print(f"{len(all_items)} items from {len(feeds) - len(failed)}/{len(feeds)} feeds -> {len(stories)} stories, {len(chosen)} shown")
+    for f in failed:
+        print("  failed:", f)
+
+
+if __name__ == "__main__":
+    build(fetch_previews="--no-previews" not in sys.argv)

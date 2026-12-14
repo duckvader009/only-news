@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151517">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Only News">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Only News</title>
+<style>
+  :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e4e2dc; --accent:#2f5d8a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151517; --card:#1e1e21; --ink:#ececee; --muted:#9a9aa1; --line:#2c2c30; --accent:#8db4dc; } }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); padding:calc(12px + env(safe-area-inset-top)) 16px 0; max-width:760px; margin:0 auto; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  h1 { font-size:22px; margin:0; }
+  .sub { color:var(--muted); font-size:13px; }
+  button { font:inherit; font-size:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:7px 14px; cursor:pointer; white-space:nowrap; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; padding:10px 0 12px; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tabs button.on { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+  main { max-width:760px; margin:0 auto; padding:0 16px calc(40px + env(safe-area-inset-bottom)); }
+  ol { list-style:none; margin:0; padding:0; }
+  li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:10px; }
+  li > a { color:var(--ink); text-decoration:none; font-weight:650; font-size:17px; }
+  .meta { color:var(--muted); font-size:13px; margin-top:4px; }
+  .tldr { font-size:15px; margin-top:8px; opacity:.9; }
+  details { margin-top:8px; font-size:15px; }
+  summary { cursor:pointer; color:var(--accent); font-size:14px; padding:4px 0; }
+  details p { margin:8px 0; }
+  details a { color:var(--accent); font-size:14px; }
+  #settings { display:none; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  textarea { width:100%; min-height:90px; font:inherit; font-size:15px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  .note { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <div><h1>Only News</h1><div class="sub" id="status"></div></div>
+    <div class="row"><button id="reload">Refresh</button><button id="gear">Mute</button></div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<main>
+  <section id="settings">
+    <div class="note">Hide stories whose headline contains any of these words (one per line). Saved on this phone only.</div>
+    <textarea id="mute"></textarea>
+    <button id="save">Save</button>
+  </section>
+  <ol id="list"></ol>
+  <p class="note">Only the stories most outlets are covering. Opinion, analysis, live blogs and fluff are removed, and there are no comments anywhere. Updates every hour.</p>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const TOP = "Top stories";
+const $ = id => document.getElementById(id);
+let mute = []; try { mute = JSON.parse(localStorage.getItem("on_mute")) || []; } catch {}
+let current = sessionStorage.getItem("on_tab") || TOP;
+
+function ago(sec) {
+  if (!sec) return "";
+  const m = Math.max(0, Math.round((Date.now()/1000 - sec) / 60));
+  if (m < 60) return m + "m ago";
+  const h = Math.round(m / 60);
+  return h < 48 ? h + "h ago" : Math.round(h/24) + "d ago";
+}
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+
+function render() {
+  const tabs = [TOP, ...DATA.topics];
+  if (!tabs.includes(current)) current = TOP;
+  $("tabs").innerHTML = "";
+  for (const t of tabs) {
+    const b = el("button", { textContent: t, className: t === current ? "on" : "" });
+    b.onclick = () => { current = t; sessionStorage.setItem("on_tab", t); render(); scrollTo(0, 0); };
+    $("tabs").append(b);
+  }
+  const muted = s => mute.some(w => w && s.title.toLowerCase().includes(w.toLowerCase()));
+  const stories = DATA.stories.filter(s => !muted(s))
+    .filter(s => current === TOP || s.topics.includes(current))
+    .sort((a, b) => b.score - a.score).slice(0, current === TOP ? 40 : 30);
+  $("list").innerHTML = "";
+  for (const s of stories) {
+    const cover = s.sources.length > 1 ? `${s.sources.length} outlets: ${s.sources.slice(0, 3).join(", ")}${s.sources.length > 3 ? "…" : ""}` : s.source;
+    const li = el("li", {},
+      el("a", { href: s.link, target: "_blank", rel: "noopener noreferrer", textContent: s.title }),
+      el("div", { className: "meta", textContent: [cover, current === TOP ? s.topics[0] : "", ago(s.date)].filter(Boolean).join(" · ") }));
+    if (s.summary) li.append(el("div", { className: "tldr", textContent: s.summary }));
+    const d = el("details", {}, el("summary", { textContent: "More on this story" }));
+    for (const p of (s.more || [])) d.append(el("p", { textContent: p }));
+    if (!(s.more || []).length) d.append(el("p", { className: "note", textContent: "No preview from this site." }));
+    d.append(el("a", { href: s.more_link || s.link, target: "_blank", rel: "noopener noreferrer", textContent: "Read the full article →" }));
+    li.append(d);
+    $("list").append(li);
+  }
+  $("status").textContent = `${stories.length} stories · updated ${ago(DATA.built) || "just now"}`;
+}
+
+$("reload").onclick = () => location.reload();
+$("gear").onclick = () => { const s = $("settings"); s.style.display = s.style.display === "block" ? "none" : "block"; $("mute").value = mute.join("\n"); };
+$("save").onclick = () => {
+  mute = $("mute").value.split("\n").map(s => s.trim()).filter(Boolean);
+  localStorage.setItem("on_mute", JSON.stringify(mute));
+  $("settings").style.display = "none"; render();
+};
+if (DATA) render(); else $("status").textContent = "No news built yet.";
+</script>
+</body>
+</html>

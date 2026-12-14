@@ -1,0 +1,3 @@
+{ "name": "Only News", "short_name": "Only News", "start_url": "./", "display": "standalone",
+  "background_color": "#151517", "theme_color": "#151517",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
